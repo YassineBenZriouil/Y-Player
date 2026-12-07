@@ -38,8 +38,8 @@ namespace {
 // ------------------------------------------------------------------ colours
 
 QColor rgb(std::uint32_t v) {
-    return QColor::fromRgb(static_cast<int>((v >> 16) & 0xff), static_cast<int>((v >> 8) & 0xff),
-                           static_cast<int>(v & 0xff));
+    return QColor::fromRgb(static_cast<int>((v >> 16U) & 0xffU), static_cast<int>((v >> 8U) & 0xffU),
+                           static_cast<int>(v & 0xffU));
 }
 
 QColor rgb(const QColor& c) { return c; }
@@ -205,7 +205,7 @@ void paintMark(QPainter& p, const QRectF& tile, const QColor& ink, const QColor&
     const auto& facets = markFacets();
     for (std::size_t i = 0; i < facets.size(); ++i) {
         const auto toneAt = [i](int s) {
-            const int idx = static_cast<int>((static_cast<int>(i) - s % 3 + 6) % 3);
+            const int idx = (static_cast<int>(i) - s % 3 + 6) % 3;
             return kFacetTone.at(static_cast<std::size_t>(idx));
         };
         const double tone = toneAt(step) * (1 - t) + toneAt(step + 1) * t;

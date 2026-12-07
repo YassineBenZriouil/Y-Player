@@ -419,14 +419,13 @@ bool typesetFont(QWidget* w) {
 
 // Buttons, before the style polishes them: the variant property and the focus policy.
 void prepareButton(QWidget* w) {
-    if (auto* button = qobject_cast<QPushButton*>(w)) {
-        // The one primary action per context: a dialog's accept button or a message box default.
-        if (!button->property("ybzVariant").isValid()) {
-            const auto* box = qobject_cast<const QDialogButtonBox*>(button->parentWidget());
-            const QDialogButtonBox::ButtonRole role = box != nullptr ? box->buttonRole(button) : QDialogButtonBox::InvalidRole;
-            if (role == QDialogButtonBox::AcceptRole || role == QDialogButtonBox::YesRole || button->isDefault()) {
-                button->setProperty("ybzVariant", QStringLiteral("primary"));
-            }
+    // The one primary action per context: a dialog's accept button or a message box default.
+    auto* button = qobject_cast<QPushButton*>(w);
+    if (button != nullptr && !button->property("ybzVariant").isValid()) {
+        const auto* box = qobject_cast<const QDialogButtonBox*>(button->parentWidget());
+        const QDialogButtonBox::ButtonRole role = box != nullptr ? box->buttonRole(button) : QDialogButtonBox::InvalidRole;
+        if (role == QDialogButtonBox::AcceptRole || role == QDialogButtonBox::YesRole || button->isDefault()) {
+            button->setProperty("ybzVariant", QStringLiteral("primary"));
         }
     }
     // A mouse click does not leave a focus ring behind; Tab still reaches every button.

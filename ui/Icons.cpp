@@ -14,6 +14,7 @@
 #include <QPalette>
 #include <QPixmap>
 #include <QXmlStreamReader>
+#include <utility>
 
 namespace yp::ui {
 namespace {
@@ -227,7 +228,7 @@ Tints currentTints(GlyphTone tone) {
 
 class GlyphEngine final : public QIconEngine {
 public:
-    GlyphEngine(const Shape& shape, GlyphTone tone) : shape_(shape), tone_(tone) {}
+    GlyphEngine(Shape shape, GlyphTone tone) : shape_(std::move(shape)), tone_(tone) {}
 
     void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
         const qreal side = qMin(rect.width(), rect.height());

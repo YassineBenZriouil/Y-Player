@@ -128,7 +128,7 @@ void TrackSlider::paintEvent(QPaintEvent* event) {
     // Hover preview: the span between the playhead and the mouse in the ghost grey.
     if (hoverX_ > played && !dragging_ && e > 0.0 && t.text5 != t.text1) {
         QColor ghost = ink(t.text5);
-        ghost.setAlphaF(e);
+        ghost.setAlphaF(static_cast<float>(e));
         bar(played, std::min(hoverX_, right), ghost);
     }
     bar(left, played, ink(t.text1));
