@@ -12,6 +12,9 @@ namespace yp::ui {
 class PlaylistModel : public QAbstractListModel {
     Q_OBJECT
 public:
+    // True for the playing (current) entry; the playlist delegate draws it as the active row.
+    static constexpr int CurrentRole = Qt::UserRole + 1;
+
     explicit PlaylistModel(Playlist& playlist, QObject* parent = nullptr);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;

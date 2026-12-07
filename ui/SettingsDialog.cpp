@@ -2,6 +2,8 @@
 
 #include "platform/FileAssociations.h"
 #include "ui/SubtitleStyleDialog.h"
+#include "ui/Theme.h"
+#include "ui/YbzTokens.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -9,6 +11,7 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -20,6 +23,7 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 namespace yp::ui {
@@ -61,22 +65,45 @@ constexpr EqPreset kEqPresets[] = {
 
 SettingsDialog::SettingsDialog(PlayerSettings settings, QWidget* parent) : QDialog(parent), base_(std::move(settings)) {
     setWindowTitle(tr("Settings"));
-    resize(820, 600);
+    resize(880, 620);
 
+    // YBZ layout (ADR-024), shaped like a macOS settings window: a full-height sidebar on the chrome
+    // surface with the search field above the categories, a card-padded page with its title, and
+    // the buttons in a footer.
     auto* root = new QVBoxLayout(this);
-    search_ = new QLineEdit(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+
+    auto* sidebar = new QWidget(this);
+    sidebar->setObjectName(QStringLiteral("ybzSidebarPane"));
+    sidebar->setAttribute(Qt::WA_StyledBackground);
+    sidebar->setFixedWidth(ybz::size::sidebar);
+    auto* sidebarColumn = new QVBoxLayout(sidebar);
+    sidebarColumn->setContentsMargins(0, ybz::space::s4, 1, 0);  // 1 px: the pane's hairline edge
+    sidebarColumn->setSpacing(ybz::space::s3);
+    search_ = new QLineEdit(sidebar);
     search_->setPlaceholderText(tr("Search settings"));
     search_->setClearButtonEnabled(true);
     search_->setAccessibleName(tr("Search settings"));
-    root->addWidget(search_);
+    auto* searchRow = new QHBoxLayout;
+    searchRow->setContentsMargins(ybz::space::s2, 0, ybz::space::s2, 0);  // level with the category pills
+    searchRow->addWidget(search_);
+    sidebarColumn->addLayout(searchRow);
+    categories_ = new QListWidget(sidebar);
+    categories_->setObjectName(QStringLiteral("ybzSidebar"));
+    categories_->setFrameShape(QFrame::NoFrame);
+    categories_->setAccessibleName(tr("Categories"));
+    sidebarColumn->addWidget(categories_, 1);
 
     auto* body = new QHBoxLayout;
-    categories_ = new QListWidget(this);
-    categories_->setFixedWidth(200);
-    categories_->setAccessibleName(tr("Categories"));
+    body->setSpacing(0);
     pages_ = new QStackedWidget(this);
-    body->addWidget(categories_);
-    body->addWidget(pages_, 1);
+    auto* content = new QVBoxLayout;
+    content->setContentsMargins(ybz::space::s8, ybz::space::s6, ybz::space::s4, 0);
+    content->setSpacing(0);
+    content->addWidget(pages_, 1);
+    body->addWidget(sidebar);
+    body->addLayout(content, 1);
     root->addLayout(body, 1);
     connect(categories_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
     connect(search_, &QLineEdit::textChanged, this, &SettingsDialog::filter);
@@ -288,7 +315,7 @@ SettingsDialog::SettingsDialog(PlayerSettings settings, QWidget* parent) : QDial
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply |
                                              QDialogButtonBox::RestoreDefaults,
                                          this);
-    root->addWidget(buttons);
+    root->addWidget(dialogFooter(buttons, this));
     connect(buttons, &QDialogButtonBox::accepted, this, [this] {
         Q_EMIT applied(collect());
         accept();
@@ -310,9 +337,30 @@ QFormLayout* SettingsDialog::addPage(const QString& title) {
     auto* scroll = new QScrollArea(pages_);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);  // rows wrap; they never scroll sideways
     auto* page = new QWidget(scroll);
-    auto* form = new QFormLayout(page);
+    // The form keeps its natural height (labels expand to their row, see addRow); spare room
+    // collects below it.
+    auto* column = new QVBoxLayout(page);
+    column->setContentsMargins(0, 0, ybz::space::s4, ybz::space::s6);  // room for the scroll bar
+    auto* form = new QFormLayout;
+    column->addLayout(form);
+    column->addStretch(1);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setHorizontalSpacing(ybz::space::s6);
+    form->setVerticalSpacing(ybz::space::s5);
+    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignTop);
+    form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+    auto* heading = new QLabel(title, page);
+    heading->setProperty("ybzRole", QStringLiteral("title"));
+    heading->setAccessibleName(title);
+    form->addRow(heading);
+    // One hairline under the page title, then the rows.
+    auto* rule = new QFrame(page);
+    rule->setObjectName(QStringLiteral("ybzDivider"));
+    rule->setFrameShape(QFrame::NoFrame);
+    form->addRow(rule);
     scroll->setWidget(page);
     pages_->addWidget(scroll);
     categories_->addItem(title);
@@ -323,21 +371,37 @@ QFormLayout* SettingsDialog::addPage(const QString& title) {
 void SettingsDialog::addRow(QFormLayout* form, const QString& label, QWidget* field, const QString& help) {
     if (!help.isEmpty()) field->setToolTip(help);
     field->setAccessibleName(label);
+    if (auto* box = qobject_cast<QComboBox*>(field)) {
+        // Long choices elide instead of widening the page.
+        box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        box->setMinimumContentsLength(20);
+    }
+    // Field labels in the secondary ink, level with the field itself rather than with the field
+    // plus its help note: the label fills the row and its text is padded down to the field's centre.
+    auto* name = new QLabel(label, field->parentWidget());
+    name->setProperty("ybzRole", QStringLiteral("field"));
+    field->ensurePolished();
+    const int lead = std::max(0, (field->sizeHint().height() - name->fontMetrics().height()) / 2);
+    name->setContentsMargins(0, lead, 0, 0);
+    name->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    name->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     if (help.isEmpty()) {
-        form->addRow(label, field);
+        name->setBuddy(field);
+        form->addRow(name, field);
     } else {
         // Help under the field so costs/caveats are visible without hovering.
         auto* box = new QWidget(field->parentWidget());
         auto* v = new QVBoxLayout(box);
         v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(2);
+        v->setSpacing(ybz::space::s1);
         field->setParent(box);
         v->addWidget(field);
         auto* note = new QLabel(help, box);
         note->setWordWrap(true);
-        note->setEnabled(false);  // rendered in the palette's subdued text colour
+        note->setProperty("ybzRole", QStringLiteral("help"));  // text-muted caption (Theme.cpp)
         v->addWidget(note);
-        form->addRow(label, box);
+        name->setBuddy(field);
+        form->addRow(name, box);
         field = box;
     }
     rows_.append({form, field, (label + QLatin1Char(' ') + help).toLower(), pages_->count() - 1});

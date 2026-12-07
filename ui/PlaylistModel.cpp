@@ -26,6 +26,7 @@ QVariant PlaylistModel::data(const QModelIndex& index, int role) const {
     switch (role) {
         case Qt::DisplayRole: return QFileInfo(path).fileName();
         case Qt::ToolTipRole: return path;
+        case CurrentRole: return index.row() == playlist_.current();
         case Qt::FontRole:
             if (index.row() == playlist_.current()) {
                 QFont bold;
@@ -123,7 +124,7 @@ void PlaylistModel::setCurrent(int row) {
     const int old = playlist_.current();
     playlist_.setCurrent(row);
     for (const int r : {old, playlist_.current()}) {
-        if (r >= 0) Q_EMIT dataChanged(index(r), index(r), {Qt::FontRole});
+        if (r >= 0) Q_EMIT dataChanged(index(r), index(r), {Qt::FontRole, CurrentRole});
     }
 }
 

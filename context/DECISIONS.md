@@ -403,3 +403,43 @@ Phase 6's settings window will edit the same keys, so no migration is needed.
 - Every frame goes through Qt's widget compositor (one extra full-window texture blit). Acceptable for a desktop player; a dedicated `QWindow` would avoid it at the cost of input/overlay plumbing.
 - `app/main.cpp` must call `MpvEngine::setDefaultSurfaceFormat()` before `QApplication` on macOS/Linux; without it playback works but decoding falls back to copy-back on macOS.
 - Not verified at the time of writing: on-screen behaviour in the real app (resize, HiDPI scaling, fullscreen, moving between screens, hidden/minimised window) and any Linux run (X11, Wayland, VA-API).
+
+---
+
+## ADR-023 — Identity: the Y-cut play mark, app icons, welcome screen
+
+**Status:** Accepted (supersedes the icon of ADR-018: the teal tile and white "Y" monogram are gone)
+
+**Context:** After the move to the monochrome YBZ Design System the app had no mark of its own: a leftover teal icon, no `.icns` (the bundle showed the generic app icon), no icon in the Linux desktop entry, and an empty black rectangle when nothing was loaded.
+
+**Decision**
+- **Mark:** a play triangle with rounded corners, cut into three facets by an upright "Y" (the cuts are the letter; the arms aim at the top-left corner and its mirror, opened 10° further so they leave through straight edges and no facet ends in a needle point). Read as a solid it is also a cube seen from a corner. The facets are lit from above: white, light grey (`#d8d8dc`), mid grey (`#8a8a8e`), on a near-black (`#0b0b0c`) rounded tile with a `#2c2c2e` hairline edge so it holds on a black Dock or taskbar. Monochrome, like Quarry's slabs and FlipClock's tiles ("logos are not icons", YBZ iconography). Sizes up to 32 px use a hand-hinted cut (bigger triangle, wider cut, lighter left facet).
+- **One source:** `scripts/make_icon.py` computes the geometry and writes the master `app/resources/y-player.svg` (plain filled polygons only, so resvg, librsvg and QtSvg agree), then renders `y-player.png` (1024), `y-player.ico` (16–256, PNG entries, used by `y-player.rc`), `y-player.icns` (Big Sur grid: 824/1024 tile, transparent margin, via `iconutil`), `y-player-macos.png` and the `hicolor/` set (16–512 + scalable). It needs `resvg-py` in a venv; the outputs are committed, so builds never run it. `ui/WelcomeView.cpp` paints the same geometry with QPainter (no QtSvg dependency); its `kMark*` constants must match the script.
+- **Wiring:** macOS bundles the `.icns` (`MACOSX_BUNDLE_ICON_FILE`, `CFBundleIconFile`). `main.cpp` sets the window icon from the qrc: the padded macOS tile on macOS (it also replaces the Dock icon at run time), the full-bleed sizes elsewhere. Linux: the desktop entry says `Icon=y-player` and `app/CMakeLists.txt` installs the hicolor set under `share/icons/hicolor`.
+- **Welcome screen:** `ui/WelcomeView` fills the video area while nothing is loaded: the mark, the "Y-Player" wordmark (system font, bold, -0.03 em), a one-line tagline, a YBZ drop zone (dashed `border-input`; drag-over solid `text-primary` on `state-active`, instantly), the one primary *Open…* button and up to five recent files (name, folder with `~`). It reads `currentPalette()` at paint time (the system palette under Windows high contrast), so theme changes repaint it. In a short window the recent rows go first, then the mark; it never sets a minimum size on the window. The only motion: every 7 s the light moves to the next facet in a 300 ms cross-fade; none when hidden or under `reducedMotion()` (ui/Theme.h). Enter and Space on the focused drop zone or a recent row open it, overriding the window's play/pause and fullscreen shortcuts only while focused.
+
+**Consequences**
+- Changing the mark means editing the numbers in two places (`make_icon.py`, `WelcomeView.cpp`) and re-running the script.
+- Run-in-place Linux builds do not install the icon theme files, so the desktop entry shows a generic icon until `cmake --install` (or a package) puts them in place.
+- Not verified at the time of writing: the `.ico` in Windows Explorer and the taskbar, and the Linux desktop entry icon in a real desktop.
+
+---
+
+## ADR-024 — Chrome: the YBZ Design System in Qt (palette, stylesheet, type, icons, tracks)
+
+**Status:** Accepted. Supersedes the brand colours and theming of ADR-007 and ADR-018 (the near-black #0E0F12 / #E6E8EC palettes, the teal accent #19C3B4 / #0E8F84, the slider-only stylesheet, the Segoe icon-font glyphs). The app icon is ADR-023.
+
+**Context:** The UI was stock Fusion with a teal accent: no type scale, no spacing rhythm, icon-font glyphs that exist only on Windows. The user's products share one look, the YBZ Design System (repo `YBZ-Design-System`: `DESIGN.md`, `dist/css/tokens.css`, `dist/qt/ybz_tokens.py`, `docs/platforms/qt.md`).
+
+**Decision**
+- **Tokens:** `ui/YbzTokens.h` mirrors YBZ 1.0.0 by name and value: the `--c-*` palette for dark and light (black, white, greys; `#ff3b30` only for errors and destructive actions), spacing (4 px grid), radii, integer type sizes and tracking, motion durations, icon sizes, and the precomputed primary-button hover/pressed greys. Y-Player-only values are marked as extensions: the macOS/Linux increased-contrast palettes and the track geometry. A value changes in the design system first, then here.
+- **Theme (`ui/Theme.cpp`):** Fusion + a `QPalette` + one application stylesheet generated from the tokens. Dark, Light and Follow-the-system (live); Windows high contrast keeps the native style and system colours (ADR-018 rule kept); macOS/Linux increased contrast use the pure black/white extension palettes. No gradients, shadows or glows.
+- **Roles, not inline colours:** widgets opt in with dynamic properties (`ybzRole` on labels, `ybzVariant` on buttons) and object names (`ybzControlBar`, `ybzSidebar`, `ybzFooter`, …). The accept button of a `QDialogButtonBox` and a message-box default become the one primary button automatically. An application event filter (the "typesetter" of `docs/platforms/qt.md`) applies what QSS cannot: role sizes and weights, tracking, uppercase micro-labels and table headers. It runs after the stylesheet has polished a widget, because polishing re-resolves the font.
+- **Type:** the platform system font (macOS `.AppleSystemUIFont`, Windows Segoe UI Variable / Segoe UI, Linux the desktop font), nothing bundled, greyscale antialiasing, tabular figures app-wide so time readouts and counts do not jitter.
+- **Icons:** hand-drawn outline SVGs in `ui/icons/` (24 grid, one 1.5 stroke, round caps and joins), parsed by a small built-in reader (no QtSvg dependency) and tinted from the palette when painted, so they follow theme changes without being re-created. Optical sizing keeps the drawn line at least 1.15 logical px at 14–18 px. Check marks and arrows that QSS can only draw from files are painted into a per-process temporary directory.
+- **Tracks:** `TrackSlider` / `SeekSlider` paint the timeline and volume themselves: a 3 px track, 5 px with a round playhead while hovered, dragged or focused, growing over `motion.hover` (150 ms), instantly under reduced motion (macOS "Reduce motion", Windows UI effects off).
+
+**Consequences**
+- `MainWindow.cpp` must opt the control bar, time readout, status label and volume slider into the roles (it still carries an inline error colour until then).
+- QSS has no transitions: only the tracks animate; every other state change is instant.
+- Not verified at the time of writing: Windows (Segoe metrics, high contrast, MSVC `/W4`, clang-tidy), Linux, real HiDPI screens (checked only at `QT_SCALE_FACTOR=2` offscreen), and the macOS reduced-motion read.

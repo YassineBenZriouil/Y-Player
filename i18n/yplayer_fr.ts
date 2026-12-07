@@ -887,6 +887,22 @@
         <source>Clear</source>
         <translation>Vider</translation>
     </message>
+    <message>
+        <source>Close</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <source>Number of files</source>
+        <translation>Nombre de fichiers</translation>
+    </message>
+    <message>
+        <source>No files yet</source>
+        <translation>Aucun fichier pour l'instant</translation>
+    </message>
+    <message>
+        <source>Drop files here, or click + below.</source>
+        <translation>Déposez des fichiers ici, ou cliquez sur + ci-dessous.</translation>
+    </message>
 </context>
 <context>
     <name>Profiles</name>

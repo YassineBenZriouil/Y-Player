@@ -1,5 +1,9 @@
 #include "ui/SubtitleStyleDialog.h"
 
+#include "ui/SeekSlider.h"
+#include "ui/Theme.h"
+#include "ui/YbzTokens.h"
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QDialogButtonBox>
@@ -9,6 +13,7 @@
 #include <QPushButton>
 #include <QSlider>
 #include <QSpinBox>
+#include <QVBoxLayout>
 
 #include <utility>
 
@@ -16,9 +21,13 @@ namespace yp::ui {
 namespace {
 
 void paintSwatch(QPushButton* button, const QString& color) {
+    // The fill is the user's subtitle colour (content, not chrome); the edge and radius are YBZ tokens.
     button->setText(color.toUpper());
-    button->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; }")
-                              .arg(color, QColor(color).lightness() > 128 ? QStringLiteral("#000") : QStringLiteral("#fff")));
+    const QString edge = QStringLiteral("#%1").arg(currentPalette().borderIn, 6, 16, QLatin1Char('0'));
+    button->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid %3;"
+                                         " border-radius: %4px; }")
+                              .arg(color, QColor(color).lightness() > 128 ? QStringLiteral("#000") : QStringLiteral("#fff"),
+                                   edge, QString::number(ybz::radius::control)));
 }
 
 }  // namespace
@@ -26,7 +35,15 @@ void paintSwatch(QPushButton* button, const QString& color) {
 SubtitleStyleDialog::SubtitleStyleDialog(SubtitleStyle style, QWidget* parent)
     : QDialog(parent), style_(std::move(style)) {
     setWindowTitle(tr("Subtitle Style"));
-    auto* form = new QFormLayout(this);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    auto* form = new QFormLayout;
+    form->setContentsMargins(ybz::space::s6, ybz::space::s6, ybz::space::s6, ybz::space::s6);
+    form->setHorizontalSpacing(ybz::space::s6);
+    form->setVerticalSpacing(ybz::space::s3);
+    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    root->addLayout(form, 1);
 
     font_ = new QFontComboBox(this);
     font_->setCurrentFont(QFont(style_.font));
@@ -51,7 +68,7 @@ SubtitleStyleDialog::SubtitleStyleDialog(SubtitleStyle style, QWidget* parent)
     outlineSize_->setValue(style_.outlineSize);
     form->addRow(tr("Outline size:"), outlineSize_);
 
-    position_ = new QSlider(Qt::Horizontal, this);
+    position_ = new TrackSlider(this);
     position_->setRange(0, 150);
     position_->setValue(style_.position);
     position_->setToolTip(tr("0 = top of the video, 100 = bottom edge, above 100 = below the video"));
@@ -62,7 +79,7 @@ SubtitleStyleDialog::SubtitleStyleDialog(SubtitleStyle style, QWidget* parent)
     form->addRow(override_);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults, this);
-    form->addRow(buttons);
+    root->addWidget(dialogFooter(buttons, this));
 
     connect(font_, &QFontComboBox::currentFontChanged, this, &SubtitleStyleDialog::update);
     connect(size_, &QSpinBox::valueChanged, this, &SubtitleStyleDialog::update);

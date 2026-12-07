@@ -1,5 +1,8 @@
 #include "ui/ShortcutDialog.h"
 
+#include "ui/Theme.h"
+#include "ui/YbzTokens.h"
+
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -16,13 +19,24 @@ namespace yp::ui {
 ShortcutDialog::ShortcutDialog(ShortcutMap map, QWidget* parent) : QDialog(parent), map_(std::move(map)) {
     setWindowTitle(tr("Keyboard Shortcuts"));
     resize(560, 620);
-    auto* layout = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    auto* layout = new QVBoxLayout;
+    layout->setContentsMargins(ybz::space::s6, ybz::space::s6, ybz::space::s6, ybz::space::s5);
+    layout->setSpacing(ybz::space::s3);
+    root->addLayout(layout, 1);
 
     table_ = new QTableWidget(static_cast<int>(map_.definitions().size()), 2, this);
     table_->setHorizontalHeaderLabels({tr("Action"), tr("Shortcut")});
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    table_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    table_->horizontalHeader()->setHighlightSections(false);
     table_->verticalHeader()->hide();
+    table_->verticalHeader()->setDefaultSectionSize(ybz::size::controlSm);
+    table_->setShowGrid(false);
+    table_->setWordWrap(false);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -35,14 +49,19 @@ ShortcutDialog::ShortcutDialog(ShortcutMap map, QWidget* parent) : QDialog(paren
         refreshRow(row);
     }
     layout->addWidget(table_, 1);
+    layout->addSpacing(ybz::space::s1);
 
     auto* editRow = new QHBoxLayout;
+    editRow->setSpacing(ybz::space::s2);
     editor_ = new QKeySequenceEdit(this);
     editor_->setMaximumSequenceLength(1);
     editor_->setClearButtonEnabled(true);
     auto* assignButton = new QPushButton(tr("Assign"), this);
     auto* resetButton = new QPushButton(tr("Default"), this);
-    editRow->addWidget(new QLabel(tr("Shortcut:"), this));
+    auto* editLabel = new QLabel(tr("Shortcut:"), this);
+    editLabel->setProperty("ybzRole", QStringLiteral("field"));
+    editLabel->setBuddy(editor_);
+    editRow->addWidget(editLabel);
     editRow->addWidget(editor_, 1);
     editRow->addWidget(assignButton);
     editRow->addWidget(resetButton);
@@ -50,10 +69,11 @@ ShortcutDialog::ShortcutDialog(ShortcutMap map, QWidget* parent) : QDialog(paren
 
     message_ = new QLabel(this);
     message_->setWordWrap(true);
+    message_->setProperty("ybzRole", QStringLiteral("help"));
     layout->addWidget(message_);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::RestoreDefaults, this);
-    layout->addWidget(buttons);
+    root->addWidget(dialogFooter(buttons, this));
 
     connect(table_, &QTableWidget::itemSelectionChanged, this, &ShortcutDialog::loadSelection);
     connect(assignButton, &QPushButton::clicked, this, &ShortcutDialog::assign);
@@ -107,11 +127,15 @@ void ShortcutDialog::assign() {
         for (const ActionDef& d : map_.definitions()) {
             if (d.id == conflict) owner = QString(d.text).remove(QLatin1Char('&'));
         }
+        message_->setProperty("ybzRole", QStringLiteral("error"));
+        repolish(message_);
         message_->setText(tr("%1 is already used by \"%2\". Change that shortcut first.")
                               .arg(editor_->keySequence().toString(QKeySequence::NativeText), owner));
         return;
     }
     refreshRow(table_->currentRow());
+    message_->setProperty("ybzRole", QStringLiteral("help"));
+    repolish(message_);
     message_->setText(keys.isEmpty() ? tr("Shortcut removed.") : tr("Shortcut assigned."));
 }
 
