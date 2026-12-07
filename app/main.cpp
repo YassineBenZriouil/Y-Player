@@ -39,6 +39,9 @@ void logStartup() {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+#ifndef Q_OS_WIN
+    yp::mpv::MpvEngine::setDefaultSurfaceFormat();  // ADR-022: GL 4.1 core on macOS, before QApplication
+#endif
     QApplication app(argc, argv);
 #ifndef Q_OS_WIN
     // QApplication applies the user's locale on Unix; mpv_create() refuses to run unless numbers
@@ -47,7 +50,19 @@ int main(int argc, char* argv[]) {
 #endif
     QApplication::setApplicationName(QStringLiteral("Y-Player"));
     QApplication::setApplicationVersion(QStringLiteral(YP_VERSION));
-    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/y-player.png")));
+    {
+        // App icon (scripts/make_icon.py). macOS: the padded Big Sur tile, since this also sets the
+        // Dock icon; elsewhere the full-bleed tile at every size the title bar and taskbar ask for.
+        QIcon icon;
+#ifdef Q_OS_MACOS
+        icon.addFile(QStringLiteral(":/icons/y-player-macos.png"));
+#else
+        for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
+            icon.addFile(QStringLiteral(":/icons/hicolor/%1x%1/apps/y-player.png").arg(size), QSize(size, size));
+        }
+#endif
+        QApplication::setWindowIcon(icon);
+    }
 #ifdef NDEBUG
     QLoggingCategory::setFilterRules(QStringLiteral("yp.*.debug=false"));  // QT_LOGGING_RULES still overrides
 #endif
@@ -106,8 +121,13 @@ int main(int argc, char* argv[]) {
                                 "<p>Built with Qt %2 and libmpv (client API %3).<br>"
                                 "Licensed under the GNU GPL, version 3 or later.</p>");
 #endif
+    // Credit: a separate string so the translated texts above stay byte-identical. Personal site only:
+    // never a repository link or an e-mail address in the app.
+    const QString credit = QApplication::translate(
+        "About", "<p>Designed and built by <a href=\"https://ybz.vercel.app\">Yassine Ben Zriouil</a>.</p>");
     const QString about =
-        aboutText.arg(QStringLiteral(YP_VERSION), QString::fromLatin1(qVersion()), yp::mpv::loadedApiVersion());
+        aboutText.arg(QStringLiteral(YP_VERSION), QString::fromLatin1(qVersion()), yp::mpv::loadedApiVersion()) +
+        credit;
     yp::ui::MainWindow window(std::make_unique<yp::mpv::MpvEngine>(), about, dataDir);
     // Created before show() so the bench sees the window's first expose (startup time).
     yp::app::BenchRun* bench = nullptr;

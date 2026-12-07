@@ -6,6 +6,7 @@
 
 #include "core/TimeFormat.h"
 #include "ui/PlaylistPanel.h"
+#include "ui/WelcomeView.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -130,6 +131,12 @@ void MainWindow::buildActions() {
         actions_.insert(def.id, a);
     }
     refreshIcons();
+    // Menu-only icons: beside a label, so the quieter Label tone. They read the palette when painted,
+    // so they follow theme changes without being re-created.
+    action(QStringLiteral("file.open"))->setIcon(glyphIcon(Glyph::Open, GlyphTone::Label));
+    action(QStringLiteral("file.add"))->setIcon(glyphIcon(Glyph::Add, GlyphTone::Label));
+    action(QStringLiteral("file.openSubtitle"))->setIcon(glyphIcon(Glyph::Subtitles, GlyphTone::Label));
+    action(QStringLiteral("tools.settings"))->setIcon(glyphIcon(Glyph::Settings, GlyphTone::Label));
     action(QStringLiteral("video.flipH"))->setToolTip(tr("Runs on the CPU: with hardware decoding it adds a GPU-to-CPU copy per frame"));
     action(QStringLiteral("video.flipV"))->setToolTip(action(QStringLiteral("video.flipH"))->toolTip());
     applyShortcuts();
@@ -137,6 +144,7 @@ void MainWindow::buildActions() {
 
 void MainWindow::applyShortcuts() {
     for (auto it = actions_.cbegin(); it != actions_.cend(); ++it) it.value()->setShortcuts(shortcuts_.shortcuts(it.key()));
+    if (welcome_ != nullptr) welcome_->setOpenShortcut(action(QStringLiteral("file.open"))->shortcut());
 }
 
 void MainWindow::buildMenus() {
@@ -295,7 +303,10 @@ void MainWindow::fillRecentMenu(QMenu* menu) {
         a->setToolTip(path);
     }
     menu->addSeparator();
-    menu->addAction(tr("Clear Recent Files"), this, [this] { recent_.clear(); });
+    menu->addAction(tr("Clear Recent Files"), this, [this] {
+        recent_.clear();
+        welcome_->setRecentFiles({});
+    });
 }
 
 void MainWindow::fillSpeedMenu(QMenu* menu) {

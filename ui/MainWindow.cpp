@@ -13,6 +13,8 @@
 #include "ui/ShortcutDialog.h"
 #include "ui/SubtitleStyleDialog.h"
 #include "ui/VideoWidget.h"
+#include "ui/WelcomeView.h"
+#include "ui/YbzTokens.h"
 
 #include <QAction>
 #include <QApplication>
@@ -33,6 +35,7 @@
 #include <QMimeData>
 #include <QSaveFile>
 #include <QSlider>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
@@ -70,6 +73,8 @@ QToolButton* makeButton(QWidget* parent, QAction* action) {
     // Tab reaches it (keyboard users); a mouse click does not take focus, so Space/arrows keep
     // driving the window shortcuts.
     button->setFocusPolicy(Qt::TabFocus);
+    button->setFixedSize(ybz::size::toolButton, ybz::size::toolButton);
+    button->setIconSize(QSize(ybz::size::iconMd, ybz::size::iconMd));
     return button;
 }
 
@@ -99,9 +104,16 @@ MainWindow::MainWindow(std::unique_ptr<IPlaybackEngine> engine, QString aboutTex
     centralLayout_ = new QVBoxLayout(central);
     centralLayout_->setContentsMargins(0, 0, 0, 0);
     centralLayout_->setSpacing(0);
-    video_ = new VideoWidget(central);
+    // The video area is a stack: the welcome page while nothing is loaded, the video otherwise.
+    // video_ keeps its native window (Windows) or render surface while hidden.
+    videoStack_ = new QStackedWidget(central);
+    welcome_ = new WelcomeView(videoStack_);
+    welcome_->setOpenShortcut(action(QStringLiteral("file.open"))->shortcut());
+    video_ = new VideoWidget(videoStack_);
     video_->setAccessibleName(tr("Video"));
-    centralLayout_->addWidget(video_, 1);
+    videoStack_->addWidget(welcome_);
+    videoStack_->addWidget(video_);
+    centralLayout_->addWidget(videoStack_, 1);
     controls_ = buildControls();
     centralLayout_->addWidget(controls_);
     setCentralWidget(central);
@@ -132,9 +144,16 @@ MainWindow::MainWindow(std::unique_ptr<IPlaybackEngine> engine, QString aboutTex
     buildMenus();
 
     infoLabel_ = new QLabel(tr("No file loaded"), this);
+    infoLabel_->setProperty("ybzRole", QStringLiteral("status"));
     infoLabel_->setAccessibleName(tr("Status"));
     statusBar()->addWidget(infoLabel_, 1);
 
+    connect(welcome_, &WelcomeView::openRequested, this, [this] { showOpenDialog(true); });
+    connect(welcome_, &WelcomeView::recentFileRequested, this, [this](const QString& path) { openFiles({path}, true); });
+    connect(welcome_, &WelcomeView::filesDropped, this, [this](const QStringList& paths) {
+        openFiles(paths, true);
+        activateWindow();
+    });
     connect(video_, &VideoWidget::doubleClicked, this, [this] { setFullscreen(!isFullScreen()); });
     connect(video_, &VideoWidget::contextMenuRequested, this, &MainWindow::showContextMenu);
     connect(video_, &VideoWidget::mouseMoved, this, &MainWindow::showFullscreenControls);
@@ -174,7 +193,10 @@ MainWindow::MainWindow(std::unique_ptr<IPlaybackEngine> engine, QString aboutTex
     }
 #endif
     loadSettings();
+    welcome_->setRecentFiles(recent_.items());
     onStateChanged(engine_->state());
+    // Start with focus on the page, not on the first tab-focusable control (its focus ring would show).
+    QTimer::singleShot(0, this, [this] { videoStack_->currentWidget()->setFocus(); });
 }
 
 MainWindow::~MainWindow() {
@@ -188,8 +210,10 @@ void MainWindow::setBenchmarkMode() {
 
 QWidget* MainWindow::buildControls() {
     auto* bar = new QWidget(this);
+    bar->setObjectName(QStringLiteral("ybzControlBar"));
     auto* row = new QHBoxLayout(bar);
-    row->setContentsMargins(6, 4, 6, 4);
+    row->setContentsMargins(ybz::space::s3, ybz::space::s2, ybz::space::s3, ybz::space::s2);
+    row->setSpacing(ybz::space::s1);
 
     playPauseButton_ = makeButton(bar, action(QStringLiteral("playback.toggle")));
     row->addWidget(playPauseButton_);
@@ -209,16 +233,17 @@ QWidget* MainWindow::buildControls() {
     row->addWidget(seekSlider_, 1);
 
     timeLabel_ = new QLabel(bar);
+    timeLabel_->setProperty("ybzRole", QStringLiteral("time"));
     timeLabel_->setMinimumWidth(timeLabel_->fontMetrics().horizontalAdvance(QStringLiteral("00:00:00 / 00:00:00")));
     timeLabel_->setAlignment(Qt::AlignCenter);
     timeLabel_->setAccessibleName(tr("Position"));
     row->addWidget(timeLabel_);
 
     row->addWidget(makeButton(bar, action(QStringLiteral("audio.mute"))));
-    volumeSlider_ = new QSlider(Qt::Horizontal, bar);
+    volumeSlider_ = new TrackSlider(bar);
     volumeSlider_->setRange(0, 100);
     volumeSlider_->setValue(engine_->volume());
-    volumeSlider_->setFixedWidth(100);
+    volumeSlider_->setFixedWidth(96);
     volumeSlider_->setFocusPolicy(Qt::TabFocus);
     volumeSlider_->setAccessibleName(tr("Volume"));
     connect(volumeSlider_, &QSlider::valueChanged, this, [this](int v) { engine_->setVolume(v); });
@@ -290,8 +315,12 @@ void MainWindow::playIndex(int row) {
     abLoop_.clear();
     engine_->setAbLoop(-1.0, -1.0);  // mpv keeps A-B points across files
     resumedAt_ = prefs_.resume ? resume_.positionFor(path) : 0.0;
+    // Show the video page before opening: on macOS/Linux the render surface is created at its first
+    // show, and the engine holds the file until then (ADR-022).
+    showWelcome(false);
     engine_->open(path, resumedAt_);
     recent_.add(path);
+    welcome_->setRecentFiles(recent_.items());
 }
 
 void MainWindow::playNext(bool userRequested) {
@@ -328,6 +357,11 @@ void MainWindow::onStateChanged(PlaybackState state) {
     action(QStringLiteral("playback.stop"))->setEnabled(state != PlaybackState::Idle && state != PlaybackState::Error);
     seekSlider_->setEnabled(state == PlaybackState::Playing || state == PlaybackState::Paused ||
                             state == PlaybackState::Ended);
+    if (state == PlaybackState::Idle) {
+        showWelcome(true);
+    } else if (state != PlaybackState::Error) {
+        showWelcome(false);  // Error keeps the page while broken entries are skipped (no flicker)
+    }
     switch (state) {
         case PlaybackState::Idle:
             seekSlider_->setRange(0, 0);
@@ -349,10 +383,16 @@ void MainWindow::onStateChanged(PlaybackState state) {
             // Skip unplayable entries, but never loop forever over a list of broken files.
             if (++consecutiveFailures_ < playlist_.size()) {
                 QTimer::singleShot(kSkipAfterErrorMs, this, [this] { playNext(true); });
+            } else {
+                showWelcome(true);  // nothing left to try: back to the welcome page, not a black area
             }
             break;
         default: break;
     }
+}
+
+void MainWindow::showWelcome(bool on) {
+    videoStack_->setCurrentWidget(on ? static_cast<QWidget*>(welcome_) : video_);
 }
 
 // ------------------------------------------------------------------ playback actions
@@ -509,6 +549,7 @@ void MainWindow::setBorderless(bool on) {
 
 void MainWindow::setFullscreen(bool on) {
     if (on == isFullScreen()) return;
+    action(QStringLiteral("video.fullscreen"))->setIcon(glyphIcon(on ? Glyph::ExitFullscreen : Glyph::Fullscreen));
     menuBar()->setVisible(!on);
     statusBar()->setVisible(!on);
     if (on) {
@@ -628,12 +669,14 @@ void MainWindow::updateInfo(const MediaInfo& info) {
     if (!info.videoCodec.isEmpty()) {
         parts << (info.hwdec.isEmpty() ? tr("software decoding") : tr("hardware decoding (%1)").arg(info.hwdec));
     }
-    infoLabel_->setStyleSheet(QString());
+    infoLabel_->setProperty("ybzRole", QStringLiteral("status"));
+    repolish(infoLabel_);
     infoLabel_->setText(parts.join(QStringLiteral("  ·  ")));
 }
 
 void MainWindow::showError(const QString& message) {
-    infoLabel_->setStyleSheet(QStringLiteral("color: #d9534f;"));
+    infoLabel_->setProperty("ybzRole", QStringLiteral("error"));
+    repolish(infoLabel_);
     infoLabel_->setText(message);
 }
 
@@ -683,7 +726,8 @@ void MainWindow::refreshIcons() {
     action(QStringLiteral("playback.stop"))->setIcon(glyphIcon(Glyph::Stop));
     action(QStringLiteral("playback.previous"))->setIcon(glyphIcon(Glyph::Previous));
     action(QStringLiteral("playback.next"))->setIcon(glyphIcon(Glyph::Next));
-    action(QStringLiteral("video.fullscreen"))->setIcon(glyphIcon(Glyph::Fullscreen));
+    action(QStringLiteral("video.fullscreen"))
+        ->setIcon(glyphIcon(isFullScreen() ? Glyph::ExitFullscreen : Glyph::Fullscreen));
     action(QStringLiteral("view.playlist"))->setIcon(glyphIcon(Glyph::Playlist));
     action(QStringLiteral("audio.mute"))->setIcon(glyphIcon(engine_->isMuted() ? Glyph::Mute : Glyph::Volume));
     action(QStringLiteral("playback.toggle"))

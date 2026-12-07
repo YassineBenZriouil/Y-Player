@@ -22,6 +22,7 @@ class QAction;
 class QLabel;
 class QMenu;
 class QSlider;
+class QStackedWidget;
 class QToolButton;
 class QVBoxLayout;
 
@@ -32,6 +33,7 @@ class PlaylistModel;
 class PlaylistPanel;
 class SeekSlider;
 class VideoWidget;
+class WelcomeView;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -86,6 +88,7 @@ private:
     void removeFromPlaylist(const QList<int>& rows);
     void recordResumePoint();
     void onStateChanged(PlaybackState state);
+    void showWelcome(bool on);  // the welcome page instead of the video while nothing is loaded
     void togglePlayPause();
     void seekBy(double seconds);
     void changeVolumeBy(int delta);
@@ -177,6 +180,8 @@ private:
 
     QString appliedTheme_;
     QVBoxLayout* centralLayout_ = nullptr;
+    QStackedWidget* videoStack_ = nullptr;  // welcome_ or video_
+    WelcomeView* welcome_ = nullptr;
     QWidget* overlay_ = nullptr;
     QTimer hideControlsTimer_;
     VideoWidget* video_ = nullptr;
