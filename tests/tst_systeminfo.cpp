@@ -23,7 +23,7 @@ private Q_SLOTS:
 
     void processAgeIsPlausible() {
         const qint64 age = yp::platform::processAgeMs();
-        QVERIFY2(age >= 0 && age < 10 * 60 * 1000, qPrintable(QString::number(age)));  // started, < 10 min ago
+        QVERIFY2(age >= 0 && age < qint64{10} * 60 * 1000, qPrintable(QString::number(age)));  // started, < 10 min ago
     }
 };
 
