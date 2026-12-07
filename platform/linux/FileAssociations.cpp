@@ -53,6 +53,7 @@ bool writeDesktopFile(const QString& exePath, const QStringList& mimes) {
                                          "GenericName=Video Player\n"
                                          "Comment=Play video and audio files\n"
                                          "Exec=\"%1\" %F\n"
+                                         "Icon=y-player\n"
                                          "Terminal=false\n"
                                          "Categories=AudioVideo;Video;Player;\n"
                                          "MimeType=%2;\n")
