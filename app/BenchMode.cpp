@@ -1,6 +1,6 @@
 #include "app/BenchMode.h"
 
-#include "platform/win/SystemInfo.h"
+#include "platform/SystemInfo.h"
 #include "ui/MainWindow.h"
 
 #include <QCoreApplication>

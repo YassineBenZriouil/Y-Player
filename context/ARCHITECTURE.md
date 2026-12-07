@@ -5,22 +5,23 @@ Status: Phase 7. Each section says what exists today and what the module is for.
 ## Modules and dependencies
 
 ```
-app/  (Y-Player.exe: composition root, startup, logging, --bench-report mode)
+app/  (Y-Player.exe / Y-Player.app / Y-Player: composition root, startup, logging, --bench-report mode)
  ├──> ui/            yp_ui            Qt Widgets: MainWindow(+Menus), VideoWidget, SeekSlider, PlaylistModel/Panel,
  │                                    ShortcutMap/Dialog, SubtitleStyleDialog
  ├──> engine/mpv/    yp_engine_mpv    MpvEngine : IPlaybackEngine (Mpv::Mpv imported target)
- ├──> platform/win/  yp_platform_win  Windows-only: DXGI/OS/CPU queries, process age, window style (on-top, borderless)
+ ├──> platform/      yp_platform      OS integration (ADR-021): OS/CPU/GPU queries, process age, window style
+ │                                    (on-top, borderless), file associations; win/, mac/ (.mm), linux/ per OS
  └──> core/          yp_core          Qt Core only: IPlaybackEngine, PlaybackStateMachine, Playlist, PlaylistIO,
                                       RecentFiles, ResumeStore, Adjustments, TimeFormat, logging
           ^
-          └── ui/ and engine/mpv/ depend on core/; ui/ also uses platform/win/ for window styles;
+          └── ui/ and engine/mpv/ depend on core/; ui/ also uses platform/ for window styles;
               nothing depends on app/ or ui/
 ```
 
 **Rules**
 - `ui/` never includes `engine/` or libmpv headers. It talks to playback only through `yp::IPlaybackEngine` (`core/PlaybackEngine.h`). `app/main.cpp` creates the concrete `MpvEngine` and hands it to `MainWindow`, which owns it.
 - `core/` depends on Qt Core only, with no Widgets or Gui, so it stays unit-testable without a display. Rules that don't need a backend live here and have unit tests: `PlaybackStateMachine` (state transitions) and `TimeFormat` (labels, slider ms, seek clamping).
-- Windows API calls live in `platform/win/`. The one exception is `engine/mpv/` passing an HWND to mpv.
+- OS API calls (Win32, Cocoa, /proc) live in `platform/<os>/` behind the neutral headers in `platform/` (ADR-021). The exceptions are `engine/mpv/` passing an HWND to mpv on Windows and `#ifdef`ed defaults (`core/EngineSettings.cpp` hwdec choices, mpv options).
 - Rules that don't need a backend or a display live in `core/` and are unit-tested:
   - playlist order, repeat, shuffle and index fix-ups (`Playlist`)
   - M3U/PLS parsing and writing (`PlaylistIO`)
@@ -33,8 +34,9 @@ app/  (Y-Player.exe: composition root, startup, logging, --bench-report mode)
 ## Playback engine (`engine/mpv/MpvEngine`)
 
 - **mpv options** (ADR-003/006):
-  - presentation: `vo=gpu-next`, `gpu-api=d3d11`, `hwdec=auto-safe`
-  - lifetime: `force-window=yes` (keeps the swapchain across files and paints black when idle), `keep-open=yes` (Ended holds the last frame)
+  - presentation (Windows): `vo=gpu-next`, `gpu-api=d3d11`, `hwdec=auto-safe`
+  - presentation (macOS/Linux, until part B in `TO_MAC.md`): `vo=null`, `force-window=no`, `hwdec=auto-safe`; no picture, never a separate mpv window
+  - lifetime: `force-window=yes` on Windows (keeps the swapchain across files and paints black when idle), `keep-open=yes` (Ended holds the last frame)
   - safety: `config/load-scripts/ytdl/osc/input-*/drag-and-drop = no`
 - **Commands:** every command and property write is asynchronous (`mpv_command_async` / `mpv_set_property_async`), so the UI thread never waits on mpv.
 - **State:** mpv notifications are translated into `PlaybackEvent`s and fed through `nextState()`. The engine only emits `stateChanged` when the result differs.
@@ -106,14 +108,14 @@ All window shortcuts are `QAction`s added to the window itself, so they keep wor
 - **Profiles:** `EngineSettings` snapshots.
 - **Bookmarks:** `core/Bookmarks`.
 - **Diagnostics panel:** `ui/DiagnosticsDialog` polls `IPlaybackEngine::diagnostics()` twice a second, only while it is visible.
-- **File associations:** `platform/win/FileAssociations`.
+- **File associations:** `platform/FileAssociations.h` (per-OS behaviour in ADR-021).
 
 ## Look and language (Phase 7, ADR-018/019)
 
 - **Theme:** `ui/Theme` applies the brand palette, or the system palette under high contrast. `MainWindow::applyCurrentTheme()` re-creates the glyph icons afterwards.
 - **Fullscreen controls:** a focus-less tool window (`overlay_`) that the control bar is reparented into.
 - **Translations:** `.qm` files are embedded at `:/i18n`, and `main.cpp` installs the `QTranslator` before any window is created.
-- **Icon:** the exe icon comes from `app/y-player.rc`; the window icon is `:/icons/y-player.png`.
+- **Icon:** the exe icon comes from `app/y-player.rc` (Windows); the window icon is `:/icons/y-player.png`. The macOS bundle (`app/Info.plist.in`) has no `.icns` yet.
 
 ## Planned modules (from `context/INIT.md` §4, added in their phases)
 

@@ -6,6 +6,19 @@
 
 namespace yp {
 
+QStringList hwdecValues() {
+#if defined(Q_OS_WIN)
+    return {QStringLiteral("auto"), QStringLiteral("d3d11va"), QStringLiteral("d3d11va-copy"), QStringLiteral("nvdec"),
+            QStringLiteral("no")};
+#elif defined(Q_OS_MACOS)
+    return {QStringLiteral("auto"), QStringLiteral("videotoolbox"), QStringLiteral("videotoolbox-copy"),
+            QStringLiteral("no")};
+#else
+    return {QStringLiteral("auto"),  QStringLiteral("vaapi"),     QStringLiteral("vaapi-copy"), QStringLiteral("nvdec"),
+            QStringLiteral("nvdec-copy"), QStringLiteral("auto-copy"), QStringLiteral("no")};
+#endif
+}
+
 QString videoFilterChain(bool flipHorizontal, bool flipVertical, int denoise) {
     static const char* const kDenoise[] = {"", "hqdn3d=2:1.5:3:2.25", "hqdn3d=4:3:6:4.5", "hqdn3d=8:6:12:9"};
     QStringList filters;

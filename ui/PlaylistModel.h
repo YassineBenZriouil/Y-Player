@@ -33,7 +33,7 @@ Q_SIGNALS:
     void filesDropped(int row, const QStringList& paths);  // external drops; the window decides
 
 private:
-    void moveRows(QList<int> rows, int destination);
+    void moveRowsTo(QList<int> rows, int destination);  // not QAbstractItemModel::moveRows
 
     Playlist& playlist_;
 };

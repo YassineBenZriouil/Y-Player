@@ -11,5 +11,5 @@ add_library(yp_ui STATIC
   SubtitleStyleDialog.cpp SubtitleStyleDialog.h
   Theme.cpp Theme.h
   VideoWidget.cpp VideoWidget.h)
-target_link_libraries(yp_ui PUBLIC Qt6::Widgets yp_core PRIVATE yp_platform_win)
+target_link_libraries(yp_ui PUBLIC Qt6::Widgets yp_core PRIVATE yp_platform)
 yp_target_defaults(yp_ui)

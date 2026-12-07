@@ -8,37 +8,52 @@
 
 #include <limits>
 
+namespace {
+
+// Fixtures are written as Windows paths. Elsewhere the same names live under a POSIX root
+// ("C:\\a.mkv" -> "/C/a.mkv"), since backslashes and drive letters are not separators there.
+QString path(const char* windows) {
+    QString p = QString::fromUtf8(windows);
+#ifndef Q_OS_WIN
+    p.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    if (p.size() >= 2 && p.at(1) == QLatin1Char(':')) p = QLatin1Char('/') + p.at(0) + p.mid(2);
+#endif
+    return p;
+}
+
+}  // namespace
+
 class TestLibrary : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
     void recentFilesMostRecentFirstNoDuplicates() {
         yp::RecentFiles r(3);
-        r.add(QStringLiteral("C:/a.mkv"));
-        r.add(QStringLiteral("C:\\b.mkv"));
-        r.add(QStringLiteral("c:\\A.MKV"));  // same file as the first, different case/separators
-        QCOMPARE(r.items(), (QStringList{QStringLiteral("c:\\A.MKV"), QStringLiteral("C:\\b.mkv")}));
-        r.add(QStringLiteral("C:\\c.mkv"));
-        r.add(QStringLiteral("C:\\d.mkv"));
+        r.add(path("C:/a.mkv"));
+        r.add(path("C:\\b.mkv"));
+        r.add(path("c:\\A.MKV"));  // same file as the first, different case/separators
+        QCOMPARE(r.items(), (QStringList{path("c:\\A.MKV"), path("C:\\b.mkv")}));
+        r.add(path("C:\\c.mkv"));
+        r.add(path("C:\\d.mkv"));
         QCOMPARE(r.items().size(), 3);  // capped
-        QCOMPARE(r.items().first(), QStringLiteral("C:\\d.mkv"));
-        r.remove(QStringLiteral("c:/D.mkv"));
-        QCOMPARE(r.items().first(), QStringLiteral("C:\\c.mkv"));
+        QCOMPARE(r.items().first(), path("C:\\d.mkv"));
+        r.remove(path("c:/D.mkv"));
+        QCOMPARE(r.items().first(), path("C:\\c.mkv"));
         r.setItems({QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("x")});
         QCOMPARE(r.items(), (QStringList{QStringLiteral("x"), QStringLiteral("y")}));
     }
 
     void resumePolicy() {
         yp::ResumeStore s;
-        const QString f = QStringLiteral("C:\\Movies\\film.mkv");
+        const QString f = path("C:\\Movies\\film.mkv");
         s.record(f, 1234.5, 6000.0);
-        QCOMPARE(s.positionFor(QStringLiteral("c:/movies/FILM.mkv")), 1234.5);  // case/separator-insensitive
+        QCOMPARE(s.positionFor(path("c:/movies/FILM.mkv")), 1234.5);  // case/separator-insensitive
         s.record(f, 5.0, 6000.0);  // stopped in the first seconds: start over next time
         QCOMPARE(s.positionFor(f), 0.0);
         s.record(f, 5990.0, 6000.0);  // in the credits: treat as finished
         QCOMPARE(s.positionFor(f), 0.0);
-        s.record(QStringLiteral("C:\\clip.mp4"), 20.0, 45.0);  // short media never resumes
-        QCOMPARE(s.positionFor(QStringLiteral("C:\\clip.mp4")), 0.0);
+        s.record(path("C:\\clip.mp4"), 20.0, 45.0);  // short media never resumes
+        QCOMPARE(s.positionFor(path("C:\\clip.mp4")), 0.0);
         s.record(f, std::numeric_limits<double>::quiet_NaN(), 6000.0);
         QCOMPARE(s.size(), 0);
     }

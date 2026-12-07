@@ -19,8 +19,14 @@ QString decode(const QByteArray& data) {
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
     QString text = utf8.decode(bytes);
     if (!utf8.hasError()) return text;
+#ifdef Q_OS_WIN
     QStringDecoder system(QStringDecoder::System);
     return system.decode(bytes);
+#else
+    // The system codec is UTF-8 on macOS/Linux, which just failed; such files come from Windows
+    // players and are Latin-1/Windows-1252 in practice.
+    return QString::fromLatin1(bytes);
+#endif
 }
 
 // Returns an absolute native path, or empty if the entry is not a local file reference.

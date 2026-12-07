@@ -72,9 +72,7 @@ void saveEngineSettings(QSettings& s, const EngineSettings& e) {
 EngineSettings loadEngineSettings(QSettings& s) {
     const EngineSettings d;
     EngineSettings e;
-    e.hwdec = choice(s, QStringLiteral("hwdec"), d.hwdec,
-                     {QStringLiteral("auto"), QStringLiteral("d3d11va"), QStringLiteral("d3d11va-copy"),
-                      QStringLiteral("nvdec"), QStringLiteral("no")});
+    e.hwdec = choice(s, QStringLiteral("hwdec"), d.hwdec, hwdecValues());  // per platform; others fall back to auto
     e.scaler = choice(s, QStringLiteral("scaler"), d.scaler,
                       {QStringLiteral("bilinear"), QStringLiteral("spline36"), QStringLiteral("lanczos"),
                        QStringLiteral("ewa_lanczossharp")});

@@ -2,7 +2,7 @@
 #include "core/Logging.h"
 #include "engine/mpv/MpvEngine.h"
 #include "engine/mpv/MpvInfo.h"
-#include "platform/win/SystemInfo.h"
+#include "platform/SystemInfo.h"
 #include "ui/MainWindow.h"
 
 #include <QApplication>
@@ -17,6 +17,9 @@
 #include <QTimer>
 
 #include <memory>
+#ifndef Q_OS_WIN
+#include <clocale>
+#endif
 
 Q_LOGGING_CATEGORY(lcApp, "yp.app")
 
@@ -37,6 +40,11 @@ void logStartup() {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+#ifndef Q_OS_WIN
+    // QApplication applies the user's locale on Unix; mpv_create() refuses to run unless numbers
+    // are formatted the C way (a decimal comma would corrupt option values).
+    std::setlocale(LC_NUMERIC, "C");
+#endif
     QApplication::setApplicationName(QStringLiteral("Y-Player"));
     QApplication::setApplicationVersion(QStringLiteral(YP_VERSION));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/y-player.png")));
@@ -61,7 +69,8 @@ int main(int argc, char* argv[]) {
     parser.process(app);
     const QStringList files = parser.positionalArguments();
 
-    // Everything Y-Player stores stays on this machine: %LOCALAPPDATA%\Y-Player
+    // Everything Y-Player stores stays on this machine (ADR-014): %LOCALAPPDATA%\Y-Player on Windows,
+    // ~/Library/Application Support/Y-Player on macOS, ~/.local/share/Y-Player on Linux.
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QDir().mkpath(dataDir);
     const QString logDir = dataDir + QStringLiteral("/logs");
@@ -84,12 +93,21 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    const QString about =
+#ifdef Q_OS_WIN
+    const QString aboutText =
         QApplication::translate("About",
                                 "<h3>Y-Player %1</h3><p>A fast, hardware-accelerated video player for Windows.</p>"
                                 "<p>Built with Qt %2 and libmpv (client API %3).<br>"
-                                "Licensed under the GNU GPL, version 3 or later.</p>")
-            .arg(QStringLiteral(YP_VERSION), QString::fromLatin1(qVersion()), yp::mpv::loadedApiVersion());
+                                "Licensed under the GNU GPL, version 3 or later.</p>");
+#else
+    const QString aboutText =
+        QApplication::translate("About",
+                                "<h3>Y-Player %1</h3><p>A fast, hardware-accelerated video player.</p>"
+                                "<p>Built with Qt %2 and libmpv (client API %3).<br>"
+                                "Licensed under the GNU GPL, version 3 or later.</p>");
+#endif
+    const QString about =
+        aboutText.arg(QStringLiteral(YP_VERSION), QString::fromLatin1(qVersion()), yp::mpv::loadedApiVersion());
     yp::ui::MainWindow window(std::make_unique<yp::mpv::MpvEngine>(), about, dataDir);
     // Created before show() so the bench sees the window's first expose (startup time).
     yp::app::BenchRun* bench = nullptr;

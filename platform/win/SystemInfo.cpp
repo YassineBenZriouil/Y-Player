@@ -1,4 +1,4 @@
-#include "platform/win/SystemInfo.h"
+#include "platform/SystemInfo.h"
 
 #include <QSettings>
 #include <QSysInfo>

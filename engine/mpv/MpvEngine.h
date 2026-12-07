@@ -13,8 +13,9 @@ struct mpv_event_property;
 
 namespace yp::mpv {
 
-// libmpv-backed IPlaybackEngine. mpv presents into the attached native window with
-// vo=gpu-next / gpu-api=d3d11 / hwdec=auto-safe (ADR-003). mpv runs its own threads; its
+// libmpv-backed IPlaybackEngine. On Windows mpv presents into the attached native window with
+// vo=gpu-next / gpu-api=d3d11 / hwdec=auto-safe (ADR-003); on macOS/Linux there is no video
+// output yet (vo=null, TODO(part B): render API). mpv runs its own threads; its
 // wakeup callback only queues a drain of the event queue onto this object's thread.
 class MpvEngine final : public IPlaybackEngine {
     Q_OBJECT

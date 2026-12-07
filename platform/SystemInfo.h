@@ -7,15 +7,15 @@ namespace yp::platform {
 
 struct GpuInfo {
     QString name;
-    QString driverVersion;
-    quint64 dedicatedVideoMemoryMb = 0;
+    QString driverVersion;               // empty when the platform does not report one
+    quint64 dedicatedVideoMemoryMb = 0;  // 0 for unified memory or when unknown
 };
 
 struct SystemInfo {
     QString os;
-    QString cpu;
+    QString cpu;  // never empty: falls back to the CPU architecture
     int logicalCores = 0;
-    QList<GpuInfo> gpus;  // hardware adapters only (software rasterizers are skipped)
+    QList<GpuInfo> gpus;  // hardware adapters only (software rasterizers are skipped); may be empty
 };
 
 SystemInfo querySystemInfo();

@@ -11,9 +11,16 @@
 #include <QTest>
 #include <QWidget>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <objbase.h>
 #include <tlhelp32.h>
+#else
+#include <clocale>
+#endif
+#ifdef Q_OS_MACOS
+#include <mach/mach.h>
+#endif
 
 #include <memory>
 
@@ -27,6 +34,7 @@ constexpr int kLoadTimeoutMs = 15000;
 
 QString media(const char* name) { return QDir(QStringLiteral(YP_TEST_MEDIA_DIR)).filePath(QString::fromLatin1(name)); }
 
+#ifdef Q_OS_WIN
 DWORD handleCount() {
     DWORD n = 0;
     GetProcessHandleCount(GetCurrentProcess(), &n);
@@ -44,6 +52,23 @@ int threadCount() {
     CloseHandle(snap);
     return n;
 }
+#else
+// Open file descriptors (/dev/fd is per process on macOS and a link to /proc/self/fd on Linux).
+qsizetype handleCount() { return QDir(QStringLiteral("/dev/fd")).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot).size(); }
+
+int threadCount() {
+#ifdef Q_OS_MACOS
+    thread_act_array_t threads = nullptr;
+    mach_msg_type_number_t n = 0;
+    if (task_threads(mach_task_self(), &threads, &n) != KERN_SUCCESS) return 0;
+    for (mach_msg_type_number_t i = 0; i < n; ++i) mach_port_deallocate(mach_task_self(), threads[i]);
+    vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(threads), n * sizeof(thread_act_t));
+    return static_cast<int>(n);
+#else
+    return static_cast<int>(QDir(QStringLiteral("/proc/self/task")).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size());
+#endif
+}
+#endif
 
 }  // namespace
 
@@ -91,6 +116,14 @@ class TestMpvEngine : public QObject {
     }
 
 private Q_SLOTS:
+    void initTestCase() {
+#ifndef Q_OS_WIN
+        std::setlocale(LC_NUMERIC, "C");  // mpv_create() requires it; QApplication set the user's locale
+        // Skips before any window is created. The engine has no video output on macOS/Linux yet.
+        QSKIP("macOS/Linux video output is not implemented yet (render API, TO_MAC.md part B)");
+#endif
+    }
+
     void init() {
         if (!createEngine()) QSKIP("no D3D11 video output in this environment (not an engine failure)");
     }
@@ -192,7 +225,7 @@ private Q_SLOTS:
             return QTest::qWaitFor([&] { return engine_->state() == PlaybackState::Idle; }, kLoadTimeoutMs);
         };
         for (int i = 0; i < 5; ++i) QVERIFY(cycle());  // warm-up: decoder/driver pools settle
-        const DWORD handles = handleCount();
+        const auto handles = handleCount();
         const int threads = threadCount();
         for (int i = 0; i < 100; ++i) QVERIFY2(cycle(), qPrintable(QStringLiteral("cycle %1").arg(i)));
         const auto handleGrowth = static_cast<long>(handleCount()) - static_cast<long>(handles);
@@ -210,7 +243,7 @@ private Q_SLOTS:
             return true;
         };
         for (int i = 0; i < 3; ++i) QVERIFY(lifecycle());
-        const DWORD handles = handleCount();
+        const auto handles = handleCount();
         const int threads = threadCount();
         for (int i = 0; i < 20; ++i) QVERIFY(lifecycle());
         const auto handleGrowth = static_cast<long>(handleCount()) - static_cast<long>(handles);
@@ -353,9 +386,11 @@ private Q_SLOTS:
         const qint64 ms = timer.elapsed();
         qInfo("teardown while playing: %lld ms", ms);
         QVERIFY2(ms < 1000, qPrintable(QString::number(ms)));
+#ifdef Q_OS_WIN
         const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         QCOMPARE(hr, S_FALSE);  // S_OK would mean mpv tore down the UI thread's apartment
         CoUninitialize();
+#endif
         QVERIFY(createEngine());
     }
 };

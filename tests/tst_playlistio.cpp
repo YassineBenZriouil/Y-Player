@@ -11,7 +11,9 @@ class TestPlaylistIO : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
+    // Results are native paths: Windows fixtures use drive letters, POSIX ones the same layout under /.
     void parsesM3uWithCommentsRelativeAndUrls() {
+#ifdef Q_OS_WIN
         const QByteArray data =
             "\xEF\xBB\xBF#EXTM3U\r\n"
             "#EXTINF:123,Title\r\n"
@@ -24,6 +26,20 @@ private Q_SLOTS:
         const io::ParseResult r = io::parseM3u(data, QStringLiteral("E:/lists"));
         QCOMPARE(r.paths, (QStringList{QStringLiteral("C:\\Videos\\a.mkv"), QStringLiteral("E:\\lists\\sub\\b.mp4"),
                                        QStringLiteral("D:\\c d.webm")}));
+#else
+        const QByteArray data =
+            "\xEF\xBB\xBF#EXTM3U\r\n"
+            "#EXTINF:123,Title\r\n"
+            "/Videos/a.mkv\r\n"
+            "\r\n"
+            "sub/b.mp4\n"
+            "file:///D/c%20d.webm\n"
+            "https://example.com/stream.m3u8\n"
+            "   \n";
+        const io::ParseResult r = io::parseM3u(data, QStringLiteral("/E/lists"));
+        QCOMPARE(r.paths, (QStringList{QStringLiteral("/Videos/a.mkv"), QStringLiteral("/E/lists/sub/b.mp4"),
+                                       QStringLiteral("/D/c d.webm")}));
+#endif
         QCOMPARE(r.skipped, 1);  // the network URL
     }
 
@@ -37,6 +53,7 @@ private Q_SLOTS:
     }
 
     void parsesPlsInNumberOrder() {
+#ifdef Q_OS_WIN
         const QByteArray data =
             "[playlist]\n"
             "File2=C:\\two.mkv\n"
@@ -47,6 +64,18 @@ private Q_SLOTS:
         const io::ParseResult r = io::parsePls(data, QStringLiteral("D:/x"));
         QCOMPARE(r.paths, (QStringList{QStringLiteral("C:\\one.mkv"), QStringLiteral("C:\\two.mkv"),
                                        QStringLiteral("D:\\x\\relative.mp4")}));
+#else
+        const QByteArray data =
+            "[playlist]\n"
+            "File2=/C/two.mkv\n"
+            "Title2=Two\n"
+            "file1 = /C/one.mkv\n"
+            "File3=relative.mp4\n"
+            "NumberOfEntries=3\n";
+        const io::ParseResult r = io::parsePls(data, QStringLiteral("/D/x"));
+        QCOMPARE(r.paths, (QStringList{QStringLiteral("/C/one.mkv"), QStringLiteral("/C/two.mkv"),
+                                       QStringLiteral("/D/x/relative.mp4")}));
+#endif
     }
 
     void malformedInputDoesNotCrash() {
@@ -65,7 +94,11 @@ private Q_SLOTS:
     void saveAndLoadRoundTrip() {
         QFETCH(QString, name);
         QTemporaryDir dir;
+#ifdef Q_OS_WIN
         const QStringList paths{QStringLiteral("C:\\a b\\c.mkv"), QStringLiteral("D:\\Ünïcødé ✓\\d.mp4")};
+#else
+        const QStringList paths{QStringLiteral("/C/a b/c.mkv"), QStringLiteral("/D/Ünïcødé ✓/d.mp4")};
+#endif
         const QString file = dir.filePath(name);
         QString error;
         QVERIFY2(io::save(file, paths, &error), qPrintable(error));

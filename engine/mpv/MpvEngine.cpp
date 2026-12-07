@@ -80,7 +80,9 @@ constexpr Observed kObserved[] = {
 };
 
 // ADR-006: mpv must not read config, run scripts, or act on its own input/drops.
-// ADR-003: present via gpu-next on D3D11 into our window, safe hardware decoding.
+// ADR-003: present via gpu-next on D3D11 into our window, safe hardware decoding (Windows).
+// macOS/Linux: no video output yet (vo=null, never a window of mpv's own); TODO(part B): the
+// render API (vo=libmpv + mpv_render_context) drawing into VideoWidget (TO_MAC.md).
 constexpr std::pair<const char*, const char*> kOptions[] = {
     {"config", "no"},
     {"load-scripts", "no"},
@@ -91,16 +93,26 @@ constexpr std::pair<const char*, const char*> kOptions[] = {
     {"input-vo-keyboard", "no"},
     {"input-cursor", "no"},
     {"drag-and-drop", "no"},
+#ifdef Q_OS_WIN
     {"vo", "gpu-next"},
     {"gpu-api", "d3d11"},
+#else
+    {"vo", "null"},  // TODO(part B): "libmpv" with a render context
+#endif
     {"hwdec", "auto-safe"},
     {"idle", "yes"},
+#ifdef Q_OS_WIN
     {"force-window", "yes"},  // keep the swapchain across files; paints black when idle
+#else
+    {"force-window", "no"},  // without an embedding target mpv would open a window of its own
+#endif
     {"keep-open", "yes"},     // hold the last frame at EOF instead of unloading
     {"volume-max", "100"},
     {"audio-client-name", "Y-Player"},
     {"screenshot-format", "png"},
-    {"osd-font", "Segoe UI"},
+#ifdef Q_OS_WIN
+    {"osd-font", "Segoe UI"},  // elsewhere mpv's default (the system UI font) is used
+#endif
     {"osd-font-size", "30"},  // brand OSD (ADR-018): light text, dark outline, readable on any frame
     {"osd-color", "#E6E8EC"},
     {"osd-border-color", "#0E0F12"},
@@ -180,13 +192,20 @@ MpvEngine::~MpvEngine() {
     // On the UI thread that destroys Qt's OLE apartment and ~QApplication later crashes in
     // Windows.UI.dll. Run it on a throwaway thread instead -- still synchronous, so the video
     // window outlives mpv. Regression test: tst_mpvengine::teardownIsFastAndKeepsComApartment.
+    // The COM issue is Windows-only; other platforms keep the same path (it costs one thread).
     std::thread([handle = mpv_] { mpv_terminate_destroy(handle); }).join();
 }
 
 bool MpvEngine::attachVideoOutput(quintptr nativeWindow) {
     if (mpv_ == nullptr || initialized_) return false;
+#ifdef Q_OS_WIN
     auto wid = static_cast<int64_t>(nativeWindow);
     mpv_set_option(mpv_, "wid", MPV_FORMAT_INT64, &wid);
+#else
+    // TODO(part B): mpv_render_context_create() for the video widget instead of --wid. Until then
+    // mpv runs with vo=null: playback, audio and every property work, no picture is drawn.
+    Q_UNUSED(nativeWindow);
+#endif
     if (const int err = mpv_initialize(mpv_); err < 0) {
         qCCritical(lcMpv) << "mpv_initialize failed:" << mpv_error_string(err);
         return false;

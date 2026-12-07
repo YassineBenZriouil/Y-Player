@@ -2,7 +2,7 @@
 
 #include "core/PlaylistIO.h"
 #include "core/TimeFormat.h"
-#include "platform/win/WindowStyle.h"
+#include "platform/WindowStyle.h"
 #include "ui/DiagnosticsDialog.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
@@ -49,7 +49,6 @@
 namespace yp::ui {
 namespace {
 
-constexpr int kVolumeStep = 5;
 constexpr int kSkipAfterErrorMs = 800;
 
 const QString kMediaFilter = QStringLiteral(

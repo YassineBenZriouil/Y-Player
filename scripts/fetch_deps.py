@@ -105,9 +105,34 @@ def fetch_mpv() -> None:
     stamp.write_text(MPV_VERSION + "\n")
 
 
+# macOS/Linux use the system package manager instead of pinned downloads (ADR-020).
+POSIX_INSTRUCTIONS = {
+    "darwin": (
+        "macOS: dependencies come from Homebrew; nothing is downloaded into deps/.\n"
+        "  brew install qt mpv ninja pkgconf cmake\n"
+        "  (Xcode or the Command Line Tools provide AppleClang.)\n"
+        "Then: ./scripts/build.sh debug"
+    ),
+    "linux": (
+        "Linux: dependencies come from the distribution; nothing is downloaded into deps/.\n"
+        "  Debian/Ubuntu: sudo apt install build-essential cmake ninja-build pkg-config libmpv-dev \\\n"
+        "                 libgl1-mesa-dev libxkbcommon-dev xdg-utils\n"
+        "  Qt 6.9 or newer: qt6-base-dev qt6-tools-dev qt6-l10n-tools where the distribution has it,\n"
+        "  otherwise an aqtinstall/online-installer Qt with CMAKE_PREFIX_PATH=<qt>/gcc_64.\n"
+        "Then: ./scripts/build.sh debug"
+    ),
+}
+
+
+def print_posix_instructions() -> None:
+    key = "darwin" if sys.platform == "darwin" else "linux"
+    print(POSIX_INSTRUCTIONS[key])
+
+
 if __name__ == "__main__":
     if sys.platform != "win32":
-        sys.exit("Y-Player dependencies are Windows-only")
+        print_posix_instructions()
+        sys.exit(0)
     fetch_qt()
     fetch_mpv()
     print("dependencies ready")

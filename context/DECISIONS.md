@@ -81,7 +81,7 @@ The owner stopped the run partway through, so the VP9 and 4K rows and some `gl` 
 
 ## ADR-004 — Toolchain & build: MSVC (VS 2026 Build Tools) + CMake + Ninja, prebuilt dependencies
 
-**Status:** Accepted
+**Status:** Superseded by ADR-020 (it still describes the Windows toolchain, which is unchanged; the "MSVC only" rule is gone)
 
 **Decision**
 - **Compiler:** MSVC 19.51 (toolset 14.51, VS 2026 Build Tools), C++20, `/W4 /permissive-`. It is ABI-compatible with the Qt `msvc2022_64` binaries (the spike links and runs).
@@ -248,6 +248,8 @@ Phase 6's settings window will edit the same keys, so no migration is needed.
 
 **Decision:** Always-on-top uses `SetWindowPos(HWND_TOPMOST)`. Borderless removes `WS_CAPTION` with `SetWindowLongPtr`, keeping the resizable frame (`platform/win/WindowStyle`). In borderless mode a drag on the video moves the window (`QWindow::startSystemMove` after the drag distance, so double-click still toggles fullscreen). Leaving fullscreen re-applies borderless, because Qt restores the caption.
 
+**macOS/Linux (ADR-021):** the same rule holds; macOS changes the `NSWindow` level and style mask directly, Linux uses `QWindow::setFlags` on the existing window (which, unlike `QWidget::setWindowFlags`, does not recreate it).
+
 ---
 
 ## ADR-016 — Settings model: one validated struct, applied to the engine as a diff
@@ -330,3 +332,49 @@ Phase 6's settings window will edit the same keys, so no migration is needed.
 - Qt's own built-in dialog texts (standard buttons, file dialogs) stay English until `qttranslations` is added.
 
 **Dependency:** `qttools` (lupdate/lrelease) is added to `scripts/fetch_deps.py`. It's a build tool and isn't shipped.
+
+---
+
+## ADR-020 — Three platforms: MSVC on Windows, AppleClang on macOS, GCC/Clang on Linux
+
+**Status:** Accepted (supersedes ADR-004's "MSVC only")
+
+**Context:** Y-Player was Windows + MSVC only: `CMakeLists.txt` refused any other compiler and the dependency script refused any other OS. The product should also build and be tested on macOS and Linux. Part A of the port (this ADR) is build system, platform layer and CI; part B is video output on macOS/Linux (`TO_MAC.md`).
+
+**Decision**
+- **Compilers:** MSVC on Windows (unchanged flags: `/W4 /WX /permissive- /utf-8 /Zc:__cplusplus` and the Win32 defines). AppleClang on macOS, GCC or Clang on Linux, with `-Wall -Wextra -Werror` and no Win32 defines (`cmake/YpTargetDefaults.cmake`). `QT_NO_KEYWORDS` everywhere. clang-tidy (`.clang-tidy`, warnings as errors) stays a Windows CI gate.
+- **Dependencies:** Windows keeps the pinned fetch into `deps/` (ADR-010). macOS and Linux use the system package manager: Homebrew `qt mpv ninja pkgconf`; on Linux the distribution's `libmpv-dev` and a Qt ≥ 6.9 (apt where the distribution has it, otherwise aqtinstall with the same 6.9.3 pin as Windows). `cmake/Libmpv.cmake` finds libmpv through pkg-config, falling back to `find_library`, and exposes the same `Mpv::Mpv` target. `scripts/fetch_deps.py` prints these instructions on macOS/Linux and exits 0.
+- **Qt versions:** code must build against Qt 6.9.3 (the Windows pin) and the current Homebrew Qt (6.12 at the time of writing). APIs newer than 6.9 are guarded with `QT_VERSION_CHECK`.
+- **Presets and scripts:** `mac-debug`/`mac-release` and `linux-debug`/`linux-release` (Ninja, conditioned on the host) next to the unchanged Windows presets. `scripts/build.sh` and the root `build.sh`/`run.sh`/`build-run.sh` mirror the `.cmd` scripts (`.sh` names, because a root `build` file would clash with the `build/` directory).
+- **App packaging in the build tree:** Windows keeps `WIN32` + `y-player.rc` + `windeployqt`. macOS builds `Y-Player.app` (`MACOSX_BUNDLE`, `app/Info.plist.in`: bundle id `com.ybz.yplayer`, `NSHighResolutionCapable`, `CFBundleDocumentTypes` for the video/audio/playlist types). Release packaging (`macdeployqt`, bundling libmpv, `.icns`, signing, AppImage) is separate work.
+- **Unix runtime details:** `main.cpp` sets `LC_NUMERIC` to `C` after `QApplication` (mpv refuses to start otherwise). Unit tests run with `QT_QPA_PLATFORM=offscreen` (set by `tests/CMakeLists.txt`). Hardware-decoding choices are per platform (`yp::hwdecValues()`: d3d11va on Windows, videotoolbox on macOS, vaapi/nvdec on Linux). `gpu-api=d3d11` and `osd-font=Segoe UI` are Windows-only. Path fixtures in the unit tests are per platform; path comparisons stay case-insensitive everywhere for now.
+- **Until part B:** macOS/Linux run mpv with `vo=null` and `force-window=no`: playback, audio and all properties work, no picture is drawn, and mpv never opens a window of its own. `tst_mpvengine` (label `integration`) skips there.
+- **CI:** one `build` job with an OS matrix (`fail-fast: false`): `windows-2025` (unchanged steps, `scripts\build.cmd ci`), `macos-latest` (arm64, Homebrew) and `ubuntu-24.04` (apt Qt is 6.4, so Qt 6.9.3 via aqtinstall `linux_gcc_64`). macOS/Linux run `scripts/build.sh ci` (Release + unit tests).
+- **Verification at the time of writing:** macOS was built and tested locally. Linux, and Windows after these changes, have not been built anywhere yet; their first CI run is the test.
+
+---
+
+## ADR-021 — Platform layer: neutral headers, one target, one implementation per OS
+
+**Status:** Accepted
+
+**Context:** `ui/`, `app/` and `tests/` included `platform/win/*.h` directly and linked `yp_platform_win`, so nothing could build off Windows.
+
+**Decision**
+- The headers live in `platform/` (`SystemInfo.h`, `WindowStyle.h`, `FileAssociations.h`) and declare one API in `yp::platform`. Callers include only these.
+- One CMake target, `yp_platform`, compiles `platform/win/*.cpp`, `platform/mac/*.mm` (Objective-C++, ARC) or `platform/linux/*.cpp` by platform. Code shared by all of them (the associable extension list) is in `platform/FileAssociations.cpp`.
+- Window handles stay `quintptr` (`WId` is `quintptr` on every Qt 6 platform; on macOS it holds an `NSView*`).
+
+| Function | Windows | macOS | Linux |
+|---|---|---|---|
+| `querySystemInfo` CPU | registry `ProcessorNameString` | `sysctl machdep.cpu.brand_string` | `/proc/cpuinfo` (`model name`/`Hardware`/`Model`), else the architecture |
+| `querySystemInfo` GPUs | DXGI adapters | `MTLCopyAllDevices` (dedicated memory only for non-unified GPUs) | `/sys/class/drm/card*`: vendor + driver + PCI id, best effort (no marketing names without pci.ids) |
+| `processAgeMs` | `GetProcessTimes` | `proc_pidinfo(PROC_PIDTBSDINFO)` | `/proc/self/stat` start time vs `CLOCK_BOOTTIME` (10 ms resolution) |
+| `setAlwaysOnTop` | `SetWindowPos(HWND_TOPMOST)` | `NSWindow.level` floating/normal | `QWindow::setFlag(WindowStaysOnTopHint)` (X11; Wayland compositors ignore it) |
+| `setBorderless` | remove `WS_CAPTION` | remove `NSWindowStyleMaskTitled`, keep resizable | `QWindow::setFlag(FramelessWindowHint)` (the WM's resize border goes too) |
+| `highContrastEnabled` | `SPI_GETHIGHCONTRAST` | `accessibilityDisplayShouldIncreaseContrast` | Qt ≥ 6.10 `QAccessibilityHints::contrastPreference`, else false |
+| File associations | HKCU `OpenWithProgids` + Default apps page | Info.plist "Open With"; register = LaunchServices default viewer; unregister = no-op (macOS cannot hand a type back) | `y-player.desktop` in `$XDG_DATA_HOME/applications` + `xdg-mime default`; unregister edits `mimeapps.list` |
+| `hasDefaultAppsSettings` | true | false (button hidden) | false (button hidden) |
+
+- The mac window functions do nothing unless the QPA platform is `cocoa`: under `offscreen` (tests, headless runs) `winId()` is not an `NSView*`.
+- The Linux window functions change the `QWindow`'s flags but not the `QWidget`'s copy, so a later `QWidget::setWindowFlags` would drop them. `MainWindow` never calls it (ADR-015).

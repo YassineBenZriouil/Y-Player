@@ -1,4 +1,4 @@
-#include "platform/win/FileAssociations.h"
+#include "platform/FileAssociations.h"
 
 #include <QDir>
 #include <QSettings>
@@ -26,16 +26,6 @@ bool finish(QSettings& reg, QString* error) {
 }
 
 }  // namespace
-
-QStringList associableExtensions() {
-    return {QStringLiteral("mp4"),  QStringLiteral("m4v"),  QStringLiteral("mkv"),  QStringLiteral("webm"),
-            QStringLiteral("mov"),  QStringLiteral("avi"),  QStringLiteral("wmv"),  QStringLiteral("flv"),
-            QStringLiteral("ts"),   QStringLiteral("m2ts"), QStringLiteral("mts"),  QStringLiteral("mpg"),
-            QStringLiteral("mpeg"), QStringLiteral("vob"),  QStringLiteral("ogv"),  QStringLiteral("3gp"),
-            QStringLiteral("mp3"),  QStringLiteral("flac"), QStringLiteral("m4a"),  QStringLiteral("opus"),
-            QStringLiteral("ogg"),  QStringLiteral("wav"),  QStringLiteral("m3u"),  QStringLiteral("m3u8"),
-            QStringLiteral("pls")};
-}
 
 QStringList registeredExtensions() {
     QSettings reg(kClasses, QSettings::NativeFormat);
@@ -68,6 +58,8 @@ bool unregisterExtensions(const QStringList& extensions, QString* error) {
     if (!anyLeft) reg.remove(kProgId);  // last one gone: drop the ProgID too
     return finish(reg, error);
 }
+
+bool hasDefaultAppsSettings() { return true; }
 
 void openDefaultAppsSettings() {
     ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps", nullptr, nullptr, SW_SHOWNORMAL);

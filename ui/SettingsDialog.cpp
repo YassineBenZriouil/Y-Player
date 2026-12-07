@@ -1,6 +1,6 @@
 #include "ui/SettingsDialog.h"
 
-#include "platform/win/FileAssociations.h"
+#include "platform/FileAssociations.h"
 #include "ui/SubtitleStyleDialog.h"
 
 #include <QCheckBox>
@@ -87,11 +87,18 @@ SettingsDialog::SettingsDialog(PlayerSettings settings, QWidget* parent) : QDial
     addRow(general, tr("Resume playback"), resume_, tr("Remembers positions of files longer than one minute"));
     onTop_ = new QCheckBox(tr("Keep the player above other windows"), this);
     addRow(general, tr("Always on top"), onTop_);
-    theme_ = combo(this, {{QStringLiteral("system"), tr("Follow Windows")},
+#ifdef Q_OS_WIN
+    const QString followSystem = tr("Follow Windows");
+    const QString contrastNote = tr("Windows high-contrast mode always takes precedence");
+#else
+    const QString followSystem = tr("Follow the system");
+    const QString contrastNote = tr("The system's increased-contrast setting always takes precedence");
+#endif
+    theme_ = combo(this, {{QStringLiteral("system"), followSystem},
                           {QStringLiteral("dark"), tr("Dark")},
                           {QStringLiteral("light"), tr("Light")}});
-    addRow(general, tr("Theme"), theme_, tr("Windows high-contrast mode always takes precedence"));
-    language_ = combo(this, {{QStringLiteral("system"), tr("Follow Windows")},
+    addRow(general, tr("Theme"), theme_, contrastNote);
+    language_ = combo(this, {{QStringLiteral("system"), followSystem},
                              {QStringLiteral("en"), QStringLiteral("English")},
                              {QStringLiteral("fr"), QStringLiteral("Français")}});
     addRow(general, tr("Language"), language_, tr("Takes effect the next time Y-Player starts"));
@@ -135,11 +142,27 @@ SettingsDialog::SettingsDialog(PlayerSettings settings, QWidget* parent) : QDial
 
     // --- Hardware acceleration
     QFormLayout* hw = addPage(tr("Hardware acceleration"));
+    // Values must match core hwdecValues() for this platform.
+#if defined(Q_OS_WIN)
     hwdec_ = combo(this, {{QStringLiteral("auto"), tr("Automatic (recommended)")},
                           {QStringLiteral("d3d11va"), tr("D3D11 (zero-copy)")},
                           {QStringLiteral("d3d11va-copy"), tr("D3D11 with copy-back (compatible with CPU filters)")},
                           {QStringLiteral("nvdec"), tr("NVIDIA NVDEC")},
                           {QStringLiteral("no"), tr("Off (software decoding)")}});
+#elif defined(Q_OS_MACOS)
+    hwdec_ = combo(this, {{QStringLiteral("auto"), tr("Automatic (recommended)")},
+                          {QStringLiteral("videotoolbox"), tr("VideoToolbox (zero-copy)")},
+                          {QStringLiteral("videotoolbox-copy"), tr("VideoToolbox with copy-back (compatible with CPU filters)")},
+                          {QStringLiteral("no"), tr("Off (software decoding)")}});
+#else
+    hwdec_ = combo(this, {{QStringLiteral("auto"), tr("Automatic (recommended)")},
+                          {QStringLiteral("vaapi"), tr("VA-API (zero-copy)")},
+                          {QStringLiteral("vaapi-copy"), tr("VA-API with copy-back (compatible with CPU filters)")},
+                          {QStringLiteral("nvdec"), tr("NVIDIA NVDEC")},
+                          {QStringLiteral("nvdec-copy"), tr("NVIDIA NVDEC with copy-back")},
+                          {QStringLiteral("auto-copy"), tr("Automatic with copy-back")},
+                          {QStringLiteral("no"), tr("Off (software decoding)")}});
+#endif
     addRow(hw, tr("Hardware decoding"), hwdec_,
            tr("Automatic falls back to software for formats the GPU cannot decode. The diagnostics panel shows "
               "which decoder is actually active."));
@@ -228,9 +251,18 @@ SettingsDialog::SettingsDialog(PlayerSettings settings, QWidget* parent) : QDial
 
     // --- File associations
     QFormLayout* assoc = addPage(tr("File associations"));
+#if defined(Q_OS_WIN)
     addRow(assoc, tr("Open with Y-Player"), buildAssociations(),
            tr("Adds Y-Player to Open with for the checked types, for this Windows user only. Windows asks you to "
               "confirm the default player in Settings."));
+#elif defined(Q_OS_MACOS)
+    addRow(assoc, tr("Open with Y-Player"), buildAssociations(),
+           tr("Makes Y-Player the default player for the checked types. To hand a type to another app, use "
+              "Get Info in the Finder."));
+#else
+    addRow(assoc, tr("Open with Y-Player"), buildAssociations(),
+           tr("Makes Y-Player the default player for the checked types, for this user only."));
+#endif
 
     // --- Performance
     QFormLayout* performance = addPage(tr("Performance"));
@@ -393,6 +425,7 @@ QWidget* SettingsDialog::buildAssociations() {
     connect(all, &QPushButton::clicked, this, [this] {
         for (int i = 0; i < associations_->count(); ++i) associations_->item(i)->setCheckState(Qt::Checked);
     });
+    defaults->setVisible(platform::hasDefaultAppsSettings());
     connect(defaults, &QPushButton::clicked, this, [] { platform::openDefaultAppsSettings(); });
     connect(apply, &QPushButton::clicked, this, [this] {
         QStringList on;
@@ -404,8 +437,12 @@ QWidget* SettingsDialog::buildAssociations() {
         QString error;
         const bool ok = platform::unregisterExtensions(off, &error) &&
                         (on.isEmpty() || platform::registerExtensions(on, QCoreApplication::applicationFilePath(), &error));
-        associationStatus_->setText(ok ? tr("Saved. To make Y-Player the default, choose it in Windows default apps.")
-                                       : tr("Could not update associations: %1").arg(error));
+#ifdef Q_OS_WIN
+        const QString saved = tr("Saved. To make Y-Player the default, choose it in Windows default apps.");
+#else
+        const QString saved = tr("Saved.");
+#endif
+        associationStatus_->setText(ok ? saved : tr("Could not update associations: %1").arg(error));
         refreshAssociations();
     });
     refreshAssociations();

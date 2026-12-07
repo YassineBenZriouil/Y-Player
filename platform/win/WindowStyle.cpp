@@ -1,4 +1,4 @@
-#include "platform/win/WindowStyle.h"
+#include "platform/WindowStyle.h"
 
 #include <windows.h>
 
@@ -9,13 +9,13 @@ namespace {
 HWND toHwnd(quintptr id) { return reinterpret_cast<HWND>(id); }  // NOLINT(performance-no-int-to-ptr)
 }  // namespace
 
-void setAlwaysOnTop(quintptr hwnd, bool on) {
-    SetWindowPos(toHwnd(hwnd), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+void setAlwaysOnTop(quintptr window, bool on) {
+    SetWindowPos(toHwnd(window), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
-void setBorderless(quintptr hwnd, bool on) {
-    const HWND h = toHwnd(hwnd);
+void setBorderless(quintptr window, bool on) {
+    const HWND h = toHwnd(window);
     auto style = static_cast<ULONG_PTR>(GetWindowLongPtrW(h, GWL_STYLE));
     constexpr auto caption = static_cast<ULONG_PTR>(WS_CAPTION);
     style = on ? (style & ~caption) : (style | caption);

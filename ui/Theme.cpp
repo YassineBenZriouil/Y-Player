@@ -1,6 +1,6 @@
 #include "ui/Theme.h"
 
-#include "platform/win/WindowStyle.h"
+#include "platform/WindowStyle.h"
 
 #include <QApplication>
 #include <QFontDatabase>

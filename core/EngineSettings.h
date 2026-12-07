@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 #include <array>
 
@@ -14,7 +15,7 @@ inline constexpr std::array<int, kEqualizerBands> kEqualizerFrequencies{31, 62, 
 // names; the engine maps them. Defaults cost nothing extra: every filter starts off.
 struct EngineSettings {
     // Hardware acceleration
-    QString hwdec = QStringLiteral("auto");  // auto | d3d11va | d3d11va-copy | nvdec | no
+    QString hwdec = QStringLiteral("auto");  // one of hwdecValues(): auto | <platform decoders> | no
 
     // Rendering
     QString scaler = QStringLiteral("spline36");     // bilinear | spline36 | lanczos | ewa_lanczossharp
@@ -51,6 +52,11 @@ struct EngineSettings {
 
     bool operator==(const EngineSettings&) const = default;
 };
+
+// Hardware-decoding choices valid on this platform, "auto" first and "no" last:
+// Windows d3d11va/d3d11va-copy/nvdec, macOS videotoolbox/videotoolbox-copy,
+// Linux vaapi/vaapi-copy/nvdec/nvdec-copy/auto-copy.
+QStringList hwdecValues();
 
 // Backend filter-graph strings (FFmpeg lavfi syntax), empty when nothing is enabled.
 QString videoFilterChain(bool flipHorizontal, bool flipVertical, int denoise);

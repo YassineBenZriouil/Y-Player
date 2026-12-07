@@ -11,6 +11,16 @@ ctest --preset debug -LE integration  :: only the fast unit tests
 
 Run a single test executable directly with `build\<preset>\bin\tst_<name>.exe`. It needs `deps\qt\6.9.3\msvc2022_64\bin` on `PATH` and `QT_PLUGIN_PATH` pointing at that install's `plugins`; ctest sets both.
 
+macOS / Linux (ADR-020):
+
+```sh
+scripts/build.sh                               # Debug build + all tests
+scripts/build.sh ci                            # Release + unit tests (same as GitHub Actions)
+ctest --preset mac-debug -LE integration       # unit tests (linux-debug on Linux)
+```
+
+Run a single test directly with `QT_QPA_PLATFORM=offscreen build/mac-debug/bin/tst_<name>`; Qt and libmpv resolve through the build rpath, and ctest sets `QT_QPA_PLATFORM=offscreen` so no test ever shows a window.
+
 ## Suites
 
 | Test | Kind | Covers |
@@ -22,8 +32,8 @@ Run a single test executable directly with `build\<preset>\bin\tst_<name>.exe`. 
 | `tst_playlistio` | unit | M3U/M3U8/PLS parsing (comments, BOM, relative paths, `file://`, skipped network URLs, legacy code pages, malformed input), save/load round trips |
 | `tst_library` | unit | recent files (dedupe, cap, order), resume policy/LRU/JSON, speed and delay steps, A-B cycling, aspect parsing |
 | `tst_shortcutmap` | unit | default keys are unique and match `INIT.md` §12, duplicate rejection, override save/restore (including swaps and bad entries), reset |
-| `tst_mpvinfo` | unit | the loaded libmpv DLL matches the headers |
-| `tst_systeminfo` | unit | OS/CPU/GPU queries |
+| `tst_mpvinfo` | unit | the loaded libmpv library matches the headers |
+| `tst_systeminfo` | unit | OS/CPU/GPU queries, plausible process age |
 | `tst_mpvengine` | integration | real libmpv playback in a 320×240 window, muted. Covers the 4 codecs/containers, a Unicode path, unplayable files, pause/seek/end/stop/replay, volume/mute, **100 open/stop cycles** and **20 engine lifecycles** with handle/thread growth checks, teardown time < 1 s, the COM-apartment regression (ADR-011). **Phase 5:** track listing/switching, external (UTF-8/RTL), malformed and missing subtitles, chapters, start position, speed/delay clamping, exact frame stepping, A-B loop, PNG screenshots, aspect/rotate/flip while playing, audio devices and channel layouts |
 
 The integration test media lives in `tests/media/` (committed, ADR-013), and `tests/media/generate.sh` regenerates it. It includes `multitrack.mkv` (2 audio tracks, 2 subtitle tracks, 3 chapters), `external_rtl.srt` and `malformed.srt`.
@@ -31,6 +41,8 @@ The integration test media lives in `tests/media/` (committed, ADR-013), and `te
 ## Environments
 
 - **Developer machine (Windows 11, RTX 3050):** every suite passes, and hardware decoding (`d3d11va`) is active for all 4 test codecs.
+- **macOS (Apple silicon, Homebrew Qt 6.12 + mpv 0.42):** every unit test passes. `tst_mpvengine` skips ("macOS/Linux video output is not implemented yet") until the render-API video path lands (`TO_MAC.md`, part B); it skips in `initTestCase`, before any window exists.
+- **Linux (GitHub Actions `ubuntu-24.04`, Qt 6.9.3 from aqtinstall, apt libmpv):** unit tests only; `tst_mpvengine` skips as on macOS. Not run yet when this was written; the first CI run is the check.
 - **GitHub Actions `windows-2025`:** no GPU and no audio device. Phase 2/3 CI runs are still to come. Whether mpv gets a D3D11 (WARP) output there is unconfirmed. If it can't create one, `tst_mpvengine` **skips** with "no D3D11 video output in this environment (not an engine failure)", so an unsupported environment is never reported as an engine bug. Software decoding and the null audio fallback are expected there.
 
 ## Manual checks that are not automated yet

@@ -66,7 +66,7 @@ bool PlaylistModel::dropMimeData(const QMimeData* data, Qt::DropAction /*action*
             stream >> r;
             rows << r;
         }
-        moveRows(rows, destination);
+        moveRowsTo(rows, destination);
         return false;  // we moved the rows ourselves; stop the view from also removing them
     }
     QStringList paths;
@@ -78,7 +78,7 @@ bool PlaylistModel::dropMimeData(const QMimeData* data, Qt::DropAction /*action*
     return true;
 }
 
-void PlaylistModel::moveRows(QList<int> rows, int destination) {
+void PlaylistModel::moveRowsTo(QList<int> rows, int destination) {
     std::ranges::sort(rows);
     rows.erase(std::ranges::unique(rows).begin(), rows.end());
     if (rows.isEmpty()) return;
