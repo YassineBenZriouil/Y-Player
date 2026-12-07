@@ -26,6 +26,12 @@ function(yp_target_defaults target)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS YP_VERSION="${PROJECT_VERSION}")
   endif()
   if(YP_CLANG_TIDY)
-    set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${YP_CLANG_TIDY_EXE}")
+    set(_tidy "${YP_CLANG_TIDY_EXE}")
+    if(MSVC)
+      # Newer MSVC STL headers hard-fail (STL1000) on a clang older than the one they were
+      # released with; clang-tidy only parses, so allow the mismatch.
+      list(APPEND _tidy "--extra-arg=/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
+    endif()
+    set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${_tidy}")
   endif()
 endfunction()
