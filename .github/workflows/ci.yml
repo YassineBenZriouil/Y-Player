@@ -27,18 +27,21 @@ jobs:
         with:
           path: deps
           key: deps-${{ hashFiles('scripts/fetch_deps.py') }}
-      # Same entry point as local CI: Release + clang-tidy + tests.
+      # Same entry point as local CI: Release + clang-tidy + unit tests. Hosted runners have no GPU
+      # (D3D11 falls back to WARP and the libmpv playback test crashes there), so the integration
+      # test runs locally on real hardware only.
       - name: Build and test
         if: runner.os == 'Windows'
         shell: cmd
+        env:
+          YP_SKIP_INTEGRATION: "1"
         run: scripts\build.cmd ci
 
       # ---- macOS: Homebrew Qt and libmpv
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
         run: brew install qt mpv ninja pkgconf
-      # Release + unit tests. The libmpv integration test is excluded until the macOS/Linux video
-      # output exists (TO_MAC.md, part B).
+      # Release + unit tests. The libmpv integration test needs a GPU, which hosted runners lack.
       - name: Build and test (macOS)
         if: runner.os == 'macOS'
         run: ./scripts/build.sh ci

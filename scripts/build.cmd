@@ -30,7 +30,10 @@ cd /d "%ROOT%" || goto fail
 cmake --preset %PRESET% || goto fail
 if defined EXEONLY goto exeonly
 cmake --build --preset %PRESET% || goto fail
-ctest --preset %PRESET% --output-on-failure || goto fail
+rem YP_SKIP_INTEGRATION=1 skips the libmpv playback test (GitHub-hosted runners have no GPU).
+set "CTEST_EXTRA="
+if defined YP_SKIP_INTEGRATION set "CTEST_EXTRA=-LE integration"
+ctest --preset %PRESET% --output-on-failure %CTEST_EXTRA% || goto fail
 goto built
 :exeonly
 cmake --build --preset %PRESET% --target y-player || goto fail
