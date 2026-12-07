@@ -4,16 +4,38 @@
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QWindow>
+#ifndef Q_OS_WIN
+#include <QVBoxLayout>
+#endif
 
 namespace yp::ui {
 
 VideoWidget::VideoWidget(QWidget* parent) : QWidget(parent) {
+#ifdef Q_OS_WIN
     setAttribute(Qt::WA_NativeWindow);
     setAttribute(Qt::WA_PaintOnScreen);
     setAttribute(Qt::WA_NoSystemBackground);
+#else
+    // Black until (and around) the engine's video widget; no native window of its own.
+    setAutoFillBackground(true);
+    QPalette black = palette();
+    black.setColor(QPalette::Window, Qt::black);
+    setPalette(black);
+#endif
     setMinimumSize(160, 90);
     setMouseTracking(true);
 }
+
+#ifndef Q_OS_WIN
+void VideoWidget::setSurface(QWidget* surface) {
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    // The double-click, context-menu, drag and auto-hide handling below stays in this widget.
+    surface->setAttribute(Qt::WA_TransparentForMouseEvents);
+    surface->setFocusPolicy(Qt::NoFocus);
+    layout->addWidget(surface);
+}
+#endif
 
 void VideoWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) Q_EMIT doubleClicked();

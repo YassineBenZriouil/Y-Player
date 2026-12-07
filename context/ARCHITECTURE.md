@@ -8,7 +8,8 @@ Status: Phase 7. Each section says what exists today and what the module is for.
 app/  (Y-Player.exe / Y-Player.app / Y-Player: composition root, startup, logging, --bench-report mode)
  ├──> ui/            yp_ui            Qt Widgets: MainWindow(+Menus), VideoWidget, SeekSlider, PlaylistModel/Panel,
  │                                    ShortcutMap/Dialog, SubtitleStyleDialog
- ├──> engine/mpv/    yp_engine_mpv    MpvEngine : IPlaybackEngine (Mpv::Mpv imported target)
+ ├──> engine/mpv/    yp_engine_mpv    MpvEngine : IPlaybackEngine (Mpv::Mpv imported target); macOS/Linux:
+ │                                    MpvRenderContext + MpvGlWidget (render API, Qt OpenGL)
  ├──> platform/      yp_platform      OS integration (ADR-021): OS/CPU/GPU queries, process age, window style
  │                                    (on-top, borderless), file associations; win/, mac/ (.mm), linux/ per OS
  └──> core/          yp_core          Qt Core only: IPlaybackEngine, PlaybackStateMachine, Playlist, PlaylistIO,
@@ -21,7 +22,7 @@ app/  (Y-Player.exe / Y-Player.app / Y-Player: composition root, startup, loggin
 **Rules**
 - `ui/` never includes `engine/` or libmpv headers. It talks to playback only through `yp::IPlaybackEngine` (`core/PlaybackEngine.h`). `app/main.cpp` creates the concrete `MpvEngine` and hands it to `MainWindow`, which owns it.
 - `core/` depends on Qt Core only, with no Widgets or Gui, so it stays unit-testable without a display. Rules that don't need a backend live here and have unit tests: `PlaybackStateMachine` (state transitions) and `TimeFormat` (labels, slider ms, seek clamping).
-- OS API calls (Win32, Cocoa, /proc) live in `platform/<os>/` behind the neutral headers in `platform/` (ADR-021). The exceptions are `engine/mpv/` passing an HWND to mpv on Windows and `#ifdef`ed defaults (`core/EngineSettings.cpp` hwdec choices, mpv options).
+- OS API calls (Win32, Cocoa, /proc) live in `platform/<os>/` behind the neutral headers in `platform/` (ADR-021). The exceptions are `engine/mpv/` passing an HWND to mpv on Windows, its OpenGL render-API widget on macOS/Linux (handed to `ui/` as a plain `QWidget`, ADR-022) and `#ifdef`ed defaults (`core/EngineSettings.cpp` hwdec choices, mpv options).
 - Rules that don't need a backend or a display live in `core/` and are unit-tested:
   - playlist order, repeat, shuffle and index fix-ups (`Playlist`)
   - M3U/PLS parsing and writing (`PlaylistIO`)
@@ -35,14 +36,14 @@ app/  (Y-Player.exe / Y-Player.app / Y-Player: composition root, startup, loggin
 
 - **mpv options** (ADR-003/006):
   - presentation (Windows): `vo=gpu-next`, `gpu-api=d3d11`, `hwdec=auto-safe`
-  - presentation (macOS/Linux, until part B in `TO_MAC.md`): `vo=null`, `force-window=no`, `hwdec=auto-safe`; no picture, never a separate mpv window
+  - presentation (macOS/Linux, ADR-022): `vo=libmpv` + `mpv_render_context` (OpenGL), `video-timing-offset=0`, `force-window=no`, `hwdec=auto-safe` (`videotoolbox` zero-copy on macOS with the 4.1 core context from `MpvEngine::setDefaultSurfaceFormat()`); never a separate mpv window
   - lifetime: `force-window=yes` on Windows (keeps the swapchain across files and paints black when idle), `keep-open=yes` (Ended holds the last frame)
   - safety: `config/load-scripts/ytdl/osc/input-*/drag-and-drop = no`
 - **Commands:** every command and property write is asynchronous (`mpv_command_async` / `mpv_set_property_async`), so the UI thread never waits on mpv.
 - **State:** mpv notifications are translated into `PlaybackEvent`s and fed through `nextState()`. The engine only emits `stateChanged` when the result differs.
 - **Position updates:** `positionChanged` is throttled to 0.1 s steps during playback. It always fires on pause and on `playbackRestarted` (first frame after a load or seek), so labels land exactly.
 - **Stats:** `stats()` reads mpv's frame counters and A/V offset on demand. The bench mode uses it now, and the Phase 6 diagnostics panel will too.
-- **Ownership:** `MainWindow` owns the engine and destroys it in `~MainWindow` *before* its child widgets. mpv presents into the video widget's HWND, so that window must outlive the engine. `mpv_terminate_destroy` runs on a joined worker thread (ADR-011).
+- **Ownership:** `MainWindow` owns the engine and destroys it in `~MainWindow` *before* its child widgets. Windows: mpv presents into the video widget's HWND, so that window must outlive the engine. macOS/Linux: the engine owns the renderer (`MpvRenderContext`) and frees it with the GL context current before `mpv_terminate_destroy`; if the GL widget or its context goes first (destroyed, or moved to another top-level window), the widget frees it instead and the engine selects the video track again for the next renderer. `open()` before the first renderer exists is held and replayed. `mpv_terminate_destroy` runs on a joined worker thread (ADR-011).
 - **Features (Phase 5):**
   - tracks (`track-list`), chapters, audio devices (with hot-plug fallback to the system default and a `notice()`)
   - speed, A-B loop, frame step, audio and subtitle delay, subtitle style (`sub-*`, `sub-ass-override`)
@@ -53,11 +54,14 @@ app/  (Y-Player.exe / Y-Player.app / Y-Player: composition root, startup, loggin
 
 - All `IPlaybackEngine` methods and signals live on the UI thread.
 - libmpv runs its own demux, decode, render and audio threads. Its wakeup callback (any thread) only queues one `drainEvents()` onto the engine's thread. An atomic flag coalesces bursts so a busy mpv can't flood the event queue. `~MpvEngine` clears the callback before `mpv_terminate_destroy`. Queued drains die with the QObject.
+- Render API (macOS/Linux): every `mpv_render_context_*` call runs on the UI thread with the video widget's GL context current. mpv's render update callback (an mpv thread) only queues one `frameReady()` (atomic flag), which calls the widget's `update()`; `paintGL()` renders and `frameSwapped()` reports the swap.
 - The logger is thread-safe: one mutex, and each record is written and flushed while holding it.
 
-## Video presentation and input (ADR-003)
+## Video presentation and input (ADR-003, ADR-022)
 
-`VideoWidget` is a native child window (`WA_NativeWindow`, `WA_PaintOnScreen`, null paint engine), and mpv creates its own child window inside it. Qt never paints there. Overlays must use mpv OSD or separate windows, never translucent child widgets.
+Windows: `VideoWidget` is a native child window (`WA_NativeWindow`, `WA_PaintOnScreen`, null paint engine), and mpv creates its own child window inside it. Qt never paints there. Overlays must use mpv OSD or separate windows, never translucent child widgets.
+
+macOS/Linux: `VideoWidget` is a plain black widget. `MainWindow` asks the engine for its video widget (`IPlaybackEngine::createVideoWidget()`, an `MpvGlWidget`) and `VideoWidget::setSurface()` fills itself with it, mouse-transparent and focus-less, so all input below still lands on `VideoWidget`. Qt composites the picture, so it could draw over it; the fullscreen overlay window is kept as on Windows for now.
 
 Input behaviour, verified with simulated input in Phase 2:
 - After clicking the video, keyboard shortcuts still reach Qt.
@@ -88,6 +92,7 @@ All window shortcuts are `QAction`s added to the window itself, so they keep wor
 - `CMakeLists.txt` (root) adds every module. The presets in `CMakePresets.json` are `debug`, `release`, `relwithdebinfo`, and `ci` (Release + clang-tidy).
 - `cmake/YpTargetDefaults.cmake` applies the same settings to every target: C++20, `/W4 /WX /permissive- /utf-8`, root-relative includes, and optional clang-tidy.
 - `cmake/Libmpv.cmake` defines the `Mpv::Mpv` target and generates the MSVC import lib from the DLL.
+- `engine/mpv/CMakeLists.txt` finds `Qt6::OpenGL`/`Qt6::OpenGLWidgets` (`GLOBAL`, so the static library's link dependencies resolve in `app/` and `tests/`) and adds the render-API sources on macOS/Linux only.
 - All executables (the app and the tests) are output to `build/<preset>/bin/`. libmpv is copied there, and `windeployqt` deploys Qt next to `Y-Player.exe`.
 - `deps/` (gitignored) holds the pinned Qt and libmpv, fetched by `scripts/fetch_deps.py`.
 

@@ -8,6 +8,8 @@
 
 #include <utility>
 
+class QWidget;  // video widget hook only; core itself never uses Qt Widgets
+
 namespace yp {
 Q_NAMESPACE
 
@@ -87,6 +89,14 @@ class IPlaybackEngine : public QObject {
     Q_OBJECT
 public:
     using QObject::QObject;
+
+    // Video output (ADR-022). Call createVideoWidget() first, once, before open():
+    // - non-null: the backend draws the picture itself into the returned child of `parent`
+    //   (macOS/Linux: mpv's OpenGL render API). The caller lays it out and may delete it; it never
+    //   needs to paint it. Its mouse input is the caller's to route. Do not call attachVideoOutput().
+    // - nullptr (the default): the backend presents into a native window instead; call
+    //   attachVideoOutput() with one (Windows).
+    virtual QWidget* createVideoWidget(QWidget* /*parent*/) { return nullptr; }
 
     // Native window the backend presents into (an HWND on Windows, ADR-003). Call once,
     // before open(); the window must outlive the engine.

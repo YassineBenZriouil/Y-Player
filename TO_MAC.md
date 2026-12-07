@@ -1,8 +1,7 @@
 # macOS and Linux port: status
 
-Y-Player builds and passes its unit tests on Windows, macOS and Linux (ADR-020, ADR-021). **macOS and
-Linux have no video picture yet.** mpv runs there with `vo=null`, so playback, audio, seeking, tracks and
-every property work, but nothing is drawn. Part B, below, adds the picture.
+Y-Player builds and passes its unit tests on Windows, macOS and Linux (ADR-020, ADR-021). macOS and Linux
+draw video through mpv's OpenGL render API (part B, ADR-022).
 
 Commands for all three OSes are in `AGENTS.md`. The decisions are ADR-020 (toolchains, dependencies, CI)
 and ADR-021 (platform layer) in `context/DECISIONS.md`.
@@ -18,40 +17,37 @@ and ADR-021 (platform layer) in `context/DECISIONS.md`.
 | App | Windows `WIN32` + `.rc` + `windeployqt`. macOS `Y-Player.app` with `app/Info.plist.in` (bundle id, HiDPI, document types). Linux plain executable |
 | Platform layer | `platform/*.h` + `platform/{win,mac,linux}/` behind one target, `yp_platform` (see ADR-021 for the per-OS table) |
 | Engine | hwdec choices per OS (`yp::hwdecValues()`, Settings dialog). `gpu-api=d3d11` and `osd-font=Segoe UI` only on Windows. `LC_NUMERIC=C` after `QApplication` on Unix. Off-thread teardown kept everywhere |
-| Tests | Unit tests run with `QT_QPA_PLATFORM=offscreen`. Path fixtures differ per OS. `tst_mpvengine` skips on macOS/Linux in `initTestCase`, before any window exists |
+| Tests | Unit tests run with `QT_QPA_PLATFORM=offscreen`. Path fixtures differ per OS. `tst_mpvengine` skipped on macOS/Linux until part B; it now runs there (ADR-022) |
 | CI | `.github/workflows/ci.yml`, one matrix job: `windows-2025` (unchanged steps), `macos-latest` (Homebrew), `ubuntu-24.04` (Qt 6.9.3 through aqtinstall, apt libmpv). Unit tests only off Windows |
 
 Verified locally on macOS only (Apple silicon, Homebrew Qt 6.12.1, mpv 0.42, offscreen). Linux, and
 Windows after these changes, have **not been built anywhere yet**: the first CI run is their test. The
 Cocoa window-style and LaunchServices code has never run under the real `cocoa` platform.
 
-## Part B: video output on macOS/Linux (not started)
+## Part B: video output on macOS/Linux (done, ADR-022)
 
-The plan is the render API: `vo=libmpv` plus `mpv_render_context` with `MPV_RENDER_API_TYPE_OPENGL`,
-drawing into a `QOpenGLWidget`. On macOS `--wid` embedding into an `NSView` is less supported, and on
-Wayland it does not exist. Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003).
+mpv runs with `vo=libmpv` and draws through `mpv_render_context` (OpenGL) into a `QOpenGLWidget`.
+Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003); none of the new code is built there.
 
-Hooks (the two in `MpvEngine.cpp` are marked `TODO(part B)` in the code):
+| Piece | Where |
+|---|---|
+| Interface | `IPlaybackEngine::createVideoWidget(QWidget*)` (`core/PlaybackEngine.h`): non-null = the backend draws into that child widget; `nullptr` (Windows) = use `attachVideoOutput(nativeWindow)` |
+| Renderer | `engine/mpv/MpvRenderContext.*`: one `mpv_render_context`, GUI thread only; mpv's update callback only queues `frameReady()`; X11/Wayland display handed to mpv on Linux |
+| Widget | `engine/mpv/MpvGlWidget.*`: renderer created in `initializeGL()`, renders into `defaultFramebufferObject()` at device pixels with `flip_y`, `update()` on `frameReady()`, `report_swap` on `frameSwapped()`; freed on `aboutToBeDestroyed`/destruction |
+| Engine | `kOptions`: `vo=libmpv`, `video-timing-offset=0`, `force-window=no`. `~MpvEngine` frees the renderer (GL context current) before `mpv_terminate_destroy`. `open()` before the first renderer is held and replayed |
+| UI | `VideoWidget::setSurface()` hosts the engine's widget (mouse-transparent, no focus); `MainWindow` calls `createVideoWidget(video_)` off Windows |
+| GL profile | `MpvEngine::setDefaultSurfaceFormat()` (4.1 core on macOS) must run before `QApplication`; with it hwdec is `videotoolbox` zero-copy, without it `videotoolbox-copy` (measured) |
+| Test | `tst_mpvengine` runs on macOS (cocoa plugin, background-only process, no window) and Linux (skips without a GL context): offscreen FBO + the real widget unshown, pixel and orientation checks |
 
-- **`engine/mpv/MpvEngine.cpp`, `kOptions`:** the non-Windows `{"vo", "null"}` becomes `{"vo", "libmpv"}`.
-  Keep `force-window=no`.
-- **`engine/mpv/MpvEngine.cpp`, `MpvEngine::attachVideoOutput(quintptr)`:** the non-Windows branch only
-  calls `mpv_initialize`. Part B creates the render context here, or in a new engine call made once the
-  GL context exists. `mpv_render_context_free` must run before `mpv_terminate_destroy` in `~MpvEngine`,
-  on the thread that owns the GL context.
-- **`core/PlaybackEngine.h`, `IPlaybackEngine::attachVideoOutput(quintptr nativeWindow)`:** a native
-  handle is not enough for the render API. Add a backend-neutral render hook to the interface, for example
-  "render into the current GL FBO of size w×h" plus a "frame ready" signal, so `ui/` still never
-  includes libmpv (ARCHITECTURE rules).
-- **`ui/VideoWidget.{h,cpp}`:** on macOS/Linux this becomes a `QOpenGLWidget`, without
-  `WA_NativeWindow`/`WA_PaintOnScreen`. `paintGL()` calls the engine's render hook, and mpv's update
-  callback queues `update()` on the UI thread.
-- **`ui/MainWindow.cpp`, constructor (`engine_->attachVideoOutput(... video_->winId())`):** switch to the
-  new hook off Windows.
-- **`tests/tst_mpvengine.cpp`, `initTestCase()`:** remove the non-Windows `QSKIP`. The portable
-  `handleCount()`/`threadCount()` helpers are already in place. The COM check stays Windows-only.
-- **ADR-003 consequences:** with the render API Qt can draw over the video, so the fullscreen overlay
-  window (ADR-019) could become a plain child widget on macOS/Linux. Write an ADR when part B lands.
+**Open:**
+
+- **`app/main.cpp` wiring:** the call to `yp::mpv::MpvEngine::setDefaultSurfaceFormat()` before
+  `QApplication` (under `#ifndef Q_OS_WIN`) is not in the app yet if this line is still here.
+- **Not verified in the real app:** on-screen drawing, resize, HiDPI, fullscreen (the ADR-019 overlay
+  window), moving between screens, cursor auto-hide over the GL child. Only headless runs so far.
+- **Linux:** never run. X11/GLX, Wayland and VA-API interop are untested; CI runs unit tests only.
+- **Overlay:** with the render API Qt can draw over the video, so the fullscreen overlay window (ADR-019)
+  could become a plain child widget on macOS/Linux.
 
 ## Still open (not part A or B)
 

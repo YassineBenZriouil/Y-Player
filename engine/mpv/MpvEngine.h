@@ -7,24 +7,64 @@
 
 #include <atomic>
 #include <optional>
+#ifndef Q_OS_WIN
+#include <functional>
+#include <memory>
+#endif
 
 struct mpv_handle;
 struct mpv_event_property;
+#ifndef Q_OS_WIN
+class QOpenGLContext;
+#endif
 
 namespace yp::mpv {
 
+#ifndef Q_OS_WIN
+class MpvRenderContext;
+#endif
+
 // libmpv-backed IPlaybackEngine. On Windows mpv presents into the attached native window with
-// vo=gpu-next / gpu-api=d3d11 / hwdec=auto-safe (ADR-003); on macOS/Linux there is no video
-// output yet (vo=null, TODO(part B): render API). mpv runs its own threads; its
-// wakeup callback only queues a drain of the event queue onto this object's thread.
+// vo=gpu-next / gpu-api=d3d11 / hwdec=auto-safe (ADR-003); on macOS/Linux it renders through
+// mpv's OpenGL render API (vo=libmpv) into the widget from createVideoWidget() (ADR-022).
+// mpv runs its own threads; its wakeup callback only queues a drain of the event queue onto
+// this object's thread.
 class MpvEngine final : public IPlaybackEngine {
     Q_OBJECT
 public:
     explicit MpvEngine(QObject* parent = nullptr);
-    ~MpvEngine() override;  // terminates mpv; the attached window must still exist
+    // Terminates mpv. Windows: the attached window must still exist. macOS/Linux: frees the
+    // renderer first, making its GL context current (the video widget may still be alive).
+    ~MpvEngine() override;
     MpvEngine(const MpvEngine&) = delete;
     MpvEngine& operator=(const MpvEngine&) = delete;
 
+#ifndef Q_OS_WIN
+    // Call before QApplication exists. macOS: makes every OpenGL context a 4.1 core profile one
+    // (the video widget's context is shared with the window's, and on macOS shared contexts must
+    // have the same profile, so it must be the process default). Apple's default is a 2.1 legacy
+    // context (GLSL 1.20), the least capable target for mpv's renderer; with 4.1 core, hwdec
+    // auto-safe uses VideoToolbox zero-copy (measured in tst_mpvengine). Linux: no change (the
+    // driver's default compatibility context is used).
+    static void setDefaultSurfaceFormat();
+
+    // An MpvGlWidget (QOpenGLWidget) child of `parent`; initializes mpv. nullptr if mpv failed.
+    QWidget* createVideoWidget(QWidget* parent) override;
+
+    // The render-API path without a widget (createVideoWidget() uses it; tests call it directly
+    // with an offscreen GL context). Initializes mpv with vo=libmpv. Until a renderer exists,
+    // open() is held back (mpv cannot start video without one) and replayed by createRenderContext().
+    bool initializeRenderOutput();
+    // Creates mpv's renderer on `gl`, which must be current, on the GUI thread. The engine owns
+    // it (one per engine) and frees it in its destructor, before mpv, through `makeCurrent` and
+    // `doneCurrent`. nullptr on failure (errorOccurred() is emitted; playback goes on without video).
+    MpvRenderContext* createRenderContext(QOpenGLContext* gl, std::function<void()> makeCurrent,
+                                          std::function<void()> doneCurrent);
+    // Frees the renderer now (its GL context is going away). Video stops until a new renderer
+    // exists; the file keeps playing.
+    void destroyRenderContext();
+#endif
+    // Windows only (ADR-003). On macOS/Linux it returns false: use createVideoWidget().
     bool attachVideoOutput(quintptr nativeWindow) override;
     void open(const QString& path, double startSeconds = 0.0) override;
     void play() override;
@@ -121,6 +161,16 @@ private:
     MediaInfo info_;
     bool infoDirty_ = false;
     QString lastPath_;
+#ifndef Q_OS_WIN
+    struct HeldOpen {
+        QString path;
+        double startSeconds = 0.0;
+    };
+    std::unique_ptr<MpvRenderContext> render_;
+    bool awaitRenderer_ = false;  // render-API output, no renderer attempt yet: hold open()
+    std::optional<HeldOpen> heldOpen_;
+    int videoToRestore_ = 0;  // video track deselected by destroyRenderContext()
+#endif
 };
 
 }  // namespace yp::mpv

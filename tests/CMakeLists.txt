@@ -31,12 +31,19 @@ yp_add_test(tst_shortcutmap yp_ui)
 yp_add_test(tst_mpvinfo yp_engine_mpv)
 yp_add_test(tst_systeminfo yp_platform)
 
-# Integration: real libmpv playback in a small native window (muted). Media lives in tests/media.
-# Windows only for now; macOS/Linux skip until the render-API video path lands (TO_MAC.md, part B).
+# Integration: real libmpv playback (muted). Media lives in tests/media.
+# Windows: presents into a small native window. macOS/Linux: renders through the render API into an
+# offscreen OpenGL framebuffer, never a window (ADR-022). macOS needs the cocoa plugin for OpenGL
+# (offscreen has none there); the test keeps itself a background-only process. Linux keeps
+# offscreen, which has OpenGL (GLX) only when an X display is reachable; otherwise the test skips.
 if(WIN32)
   yp_add_test(tst_mpvengine yp_engine_mpv Qt6::Widgets ole32)
 else()
-  yp_add_test(tst_mpvengine yp_engine_mpv Qt6::Widgets)
+  yp_add_test(tst_mpvengine yp_engine_mpv Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets)
+  if(APPLE)
+    set_tests_properties(tst_mpvengine PROPERTIES ENVIRONMENT_MODIFICATION
+      "QT_QPA_PLATFORM=set:cocoa;QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=set:1")
+  endif()
 endif()
 target_compile_definitions(tst_mpvengine PRIVATE YP_TEST_MEDIA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media")
 set_tests_properties(tst_mpvengine PROPERTIES TIMEOUT 600 LABELS integration)

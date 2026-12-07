@@ -1,4 +1,7 @@
-// Integration tests: the real libmpv engine presenting into a small native window, muted.
+// Integration tests: the real libmpv engine, muted.
+// Windows: presenting into a small native window (ADR-003).
+// macOS/Linux: drawing through the render API (ADR-022) into an offscreen OpenGL framebuffer
+// object -- the same MpvRenderContext code the video widget uses, but no window ever exists.
 // Media: tests/media (regenerate with tests/media/generate.sh).
 
 #include "engine/mpv/MpvEngine.h"
@@ -10,6 +13,16 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWidget>
+#ifndef Q_OS_WIN
+#include "engine/mpv/MpvRenderContext.h"
+
+#include <QImage>
+#include <QOffscreenSurface>
+#include <QOpenGLContext>
+#include <QOpenGLFramebufferObject>
+#include <QOpenGLWidget>
+#include <QPointer>
+#endif
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -75,10 +88,21 @@ int threadCount() {
 class TestMpvEngine : public QObject {
     Q_OBJECT
 
+#ifdef Q_OS_WIN
     // Declared before the engine so it is destroyed after it (the engine presents into it).
     std::unique_ptr<QWidget> window_;
+#else
+    // Offscreen render target, declared before the engine so it outlives it: ~MpvEngine frees
+    // the renderer with this context current. Never a window: QOffscreenSurface + an FBO.
+    std::unique_ptr<QOpenGLContext> gl_;
+    std::unique_ptr<QOffscreenSurface> surface_;
+    std::unique_ptr<QOpenGLFramebufferObject> fbo_;
+    QPointer<yp::mpv::MpvRenderContext> render_;
+    int framesRendered_ = 0;
+#endif
     std::unique_ptr<MpvEngine> engine_;
 
+#ifdef Q_OS_WIN
     bool createEngine() {
         if (!window_) {
             window_ = std::make_unique<QWidget>();
@@ -91,6 +115,49 @@ class TestMpvEngine : public QObject {
         engine_->setMuted(true);
         return true;
     }
+#else
+    bool createEngine() {
+        engine_ = std::make_unique<MpvEngine>();
+        if (!engine_->initializeRenderOutput()) return false;
+        engine_->setMuted(true);
+        return attachRenderer();
+    }
+
+    // What MpvGlWidget::initializeGL does, against the offscreen context.
+    bool attachRenderer() {
+        if (!gl_->makeCurrent(surface_.get())) return false;
+        render_ = engine_->createRenderContext(
+            gl_.get(), [this] { gl_->makeCurrent(surface_.get()); }, [this] { gl_->doneCurrent(); });
+        if (render_.isNull()) return false;
+        // Like the widget's update(): draw every frame mpv announces, so mpv never waits on us.
+        connect(render_.data(), &yp::mpv::MpvRenderContext::frameReady, this, [this] {
+            gl_->makeCurrent(surface_.get());
+            render_->render(fbo_->handle(), fbo_->size(), false);
+            ++framesRendered_;
+        });
+        return true;
+    }
+
+    // Share of pixels in the last drawn frame that are clearly not black (0..1).
+    [[nodiscard]] double litFraction() const {
+        gl_->makeCurrent(surface_.get());
+        const QImage image = fbo_->toImage();
+        qsizetype lit = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) lit += qGray(image.pixel(x, y)) > 24 ? 1 : 0;
+        }
+        return static_cast<double>(lit) / static_cast<double>(image.width() * image.height());
+    }
+
+    // Frames keep arriving and the target holds a real picture.
+    void verifyPicture(const char* where) {
+        const int before = framesRendered_;
+        QVERIFY2(QTest::qWaitFor([&] { return framesRendered_ >= before + 5; }, 5000),
+                 qPrintable(QStringLiteral("%1: only %2 new frames").arg(QLatin1String(where)).arg(framesRendered_ - before)));
+        const double lit = litFraction();
+        QVERIFY2(lit > 0.5, qPrintable(QStringLiteral("%1: %2 of the frame is lit").arg(QLatin1String(where)).arg(lit)));
+    }
+#endif
 
     [[nodiscard]] int countTracks(yp::TrackType type) const {
         int n = 0;
@@ -119,18 +186,41 @@ private Q_SLOTS:
     void initTestCase() {
 #ifndef Q_OS_WIN
         std::setlocale(LC_NUMERIC, "C");  // mpv_create() requires it; QApplication set the user's locale
-        // Skips before any window is created. The engine has no video output on macOS/Linux yet.
-        QSKIP("macOS/Linux video output is not implemented yet (render API, TO_MAC.md part B)");
+        gl_ = std::make_unique<QOpenGLContext>();
+        if (!gl_->create()) {
+            QSKIP(qPrintable(QStringLiteral("no OpenGL context on the \"%1\" platform plugin (not an engine failure)")
+                                 .arg(QGuiApplication::platformName())));
+        }
+        surface_ = std::make_unique<QOffscreenSurface>();
+        surface_->setFormat(gl_->format());
+        surface_->create();
+        QVERIFY(gl_->makeCurrent(surface_.get()));
+        fbo_ = std::make_unique<QOpenGLFramebufferObject>(QSize(320, 240));
+        qInfo("OpenGL %d.%d on %s", gl_->format().majorVersion(), gl_->format().minorVersion(),
+              qPrintable(QGuiApplication::platformName()));
 #endif
     }
 
     void init() {
+#ifdef Q_OS_WIN
         if (!createEngine()) QSKIP("no D3D11 video output in this environment (not an engine failure)");
+#else
+        QVERIFY(createEngine());
+#endif
     }
 
     void cleanup() { engine_.reset(); }
 
-    void cleanupTestCase() { window_.reset(); }
+    void cleanupTestCase() {
+#ifdef Q_OS_WIN
+        window_.reset();
+#else
+        if (gl_ && surface_) gl_->makeCurrent(surface_.get());
+        fbo_.reset();
+        surface_.reset();
+        gl_.reset();
+#endif
+    }
 
     void playsEachCodec_data() {
         QTest::addColumn<QString>("file");
@@ -154,6 +244,11 @@ private Q_SLOTS:
         QCOMPARE(engine_->mediaInfo().width, 320);
         QCOMPARE(engine_->mediaInfo().height, 240);
         QVERIFY2(qAbs(engine_->duration() - 3.0) < 0.1, qPrintable(QString::number(engine_->duration())));
+#ifndef Q_OS_WIN
+        verifyPicture(qPrintable(file));
+        const yp::MediaInfo info = engine_->mediaInfo();
+        qInfo("%s: hwdec %s", qPrintable(info.videoCodec), info.hwdec.isEmpty() ? "no" : qPrintable(info.hwdec));
+#endif
     }
 
     void opensUnicodePath() {
@@ -393,7 +488,164 @@ private Q_SLOTS:
 #endif
         QVERIFY(createEngine());
     }
+
+    // ---- Render API (ADR-022)
+
+    // The app's window shows (and its GL context appears) only after files may have been opened.
+    void openIsHeldUntilTheRendererExists() {
+#ifdef Q_OS_WIN
+        QSKIP("render API path: macOS/Linux only (ADR-022)");
+#else
+        engine_ = std::make_unique<MpvEngine>();
+        QVERIFY(engine_->initializeRenderOutput());
+        engine_->setMuted(true);
+        engine_->open(media("h264_aac.mp4"), 1.0);
+        QTest::qWait(500);
+        QCOMPARE(engine_->state(), PlaybackState::Idle);  // mpv cannot start video without a renderer
+        QVERIFY(attachRenderer());
+        QTRY_COMPARE_WITH_TIMEOUT(engine_->state(), PlaybackState::Playing, kLoadTimeoutMs);
+        QTRY_VERIFY_WITH_TIMEOUT(engine_->position() >= 0.9, 5000);  // the start position survived
+        verifyPicture("after the held open");
+#endif
+    }
+
+    // The GL context can go away while a file plays (the widget is destroyed or moves to another
+    // window): playback goes on, and a new renderer brings the picture back.
+    void rendererCanBeReplacedWhilePlaying() {
+#ifdef Q_OS_WIN
+        QSKIP("render API path: macOS/Linux only (ADR-022)");
+#else
+        QVERIFY(openAndWaitPlaying(media("multitrack.mkv")));
+        verifyPicture("first renderer");
+        engine_->destroyRenderContext();
+        QVERIFY(render_.isNull());
+        const double pos = engine_->position();
+        QTRY_VERIFY_WITH_TIMEOUT(engine_->position() > pos + 0.3, 5000);  // still playing
+        QCOMPARE(engine_->state(), PlaybackState::Playing);
+        QVERIFY(attachRenderer());
+        verifyPicture("second renderer");
+#endif
+    }
+
+    // The real widget (MpvGlWidget), never shown: grabFramebuffer() initializes it and runs
+    // initializeGL()/paintGL() offscreen. Then both teardown orders: widget first, engine first.
+    void videoWidgetDrawsWithoutBeingShown() {
+#ifdef Q_OS_WIN
+        QSKIP("render API path: macOS/Linux only (ADR-022)");
+#else
+        engine_.reset();
+        engine_ = std::make_unique<MpvEngine>();
+        std::unique_ptr<QWidget> widget(engine_->createVideoWidget(nullptr));
+        QVERIFY(widget != nullptr);
+        auto* gl = qobject_cast<QOpenGLWidget*>(widget.get());
+        QVERIFY(gl != nullptr);
+        engine_->setMuted(true);
+        widget->resize(320, 240);
+        engine_->open(media("h264_aac.mp4"));
+        (void)gl->grabFramebuffer();  // initializeGL: creates the renderer, releases the held open()
+        QVERIFY2(!widget->isVisible() && widget->windowHandle() == nullptr, "the widget must never become a window");
+        QTRY_COMPARE_WITH_TIMEOUT(engine_->state(), PlaybackState::Playing, kLoadTimeoutMs);
+        QTRY_VERIFY_WITH_TIMEOUT(engine_->position() > 0.5, 5000);
+        const QImage frame = gl->grabFramebuffer();
+        qsizetype lit = 0;
+        for (int y = 0; y < frame.height(); ++y) {
+            for (int x = 0; x < frame.width(); ++x) lit += qGray(frame.pixel(x, y)) > 24 ? 1 : 0;
+        }
+        QVERIFY2(lit > frame.width() * frame.height() / 2, qPrintable(QString::number(lit)));
+
+        // Orientation (flip_y): the widget shows the paused frame the way mpv's own screenshot of
+        // that frame has it, not upside down. testsrc2 is not vertically symmetric.
+        engine_->pause();
+        QTRY_COMPARE_WITH_TIMEOUT(engine_->state(), PlaybackState::Paused, 5000);
+        QTest::qWait(200);
+        const QImage shown = gl->grabFramebuffer().convertToFormat(QImage::Format_RGB32).scaled(80, 60);
+        QTemporaryDir dir;
+        const QString shotPath = dir.filePath(QStringLiteral("frame.png"));
+        QSignalSpy saved(engine_.get(), &yp::IPlaybackEngine::screenshotSaved);
+        engine_->screenshot(shotPath, false);
+        QTRY_COMPARE_WITH_TIMEOUT(saved.count(), 1, 5000);
+        const QImage truth = QImage(shotPath).convertToFormat(QImage::Format_RGB32).scaled(80, 60);
+        QVERIFY(!truth.isNull());
+        const auto distance = [&](bool mirrored) {
+            qint64 sum = 0;
+            for (int y = 0; y < 60; ++y) {
+                for (int x = 0; x < 80; ++x) {
+                    sum += qAbs(qGray(shown.pixel(x, mirrored ? 59 - y : y)) - qGray(truth.pixel(x, y)));
+                }
+            }
+            return sum / (80 * 60);
+        };
+        const qint64 upright = distance(false);
+        const qint64 flipped = distance(true);
+        qInfo("orientation: mean difference %lld upright, %lld mirrored", upright, flipped);
+        QVERIFY2(upright * 3 < flipped, qPrintable(QStringLiteral("%1 vs %2").arg(upright).arg(flipped)));
+        engine_->play();
+
+        widget.reset();  // widget (and its GL context) first: frees the renderer, engine plays on
+        QTest::qWait(200);
+        QCOMPARE(engine_->state(), PlaybackState::Playing);
+
+        std::unique_ptr<QWidget> second(engine_->createVideoWidget(nullptr));
+        QVERIFY(second == nullptr);  // mpv is initialized once per engine
+
+        // Engine first (MainWindow's order: its engine member goes before its child widgets).
+        // ~MpvEngine frees the renderer through the live widget's context; the widget then only
+        // paints black and its own destruction must not touch the engine.
+        engine_ = std::make_unique<MpvEngine>();
+        widget.reset(engine_->createVideoWidget(nullptr));
+        QVERIFY(widget != nullptr);
+        gl = qobject_cast<QOpenGLWidget*>(widget.get());
+        engine_->setMuted(true);
+        widget->resize(320, 240);
+        engine_->open(media("h264_aac.mp4"));
+        (void)gl->grabFramebuffer();
+        QTRY_COMPARE_WITH_TIMEOUT(engine_->state(), PlaybackState::Playing, kLoadTimeoutMs);
+        engine_.reset();
+        const QImage after = gl->grabFramebuffer();  // paintGL without an engine: black, no crash
+        QVERIFY(!after.isNull());
+        QCOMPARE(qGray(after.pixel(after.width() / 2, after.height() / 2)), 0);
+        widget.reset();
+        QVERIFY(createEngine());  // leave an engine for cleanup()
+#endif
+    }
+
+    void diagnosticsShowTheRenderApi() {
+#ifdef Q_OS_WIN
+        QSKIP("render API path: macOS/Linux only (ADR-022)");
+#else
+        QVERIFY(openAndWaitPlaying(media("h264_aac.mp4")));
+        QString vo;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (const auto& [label, value] : engine_->diagnostics()) {
+                    if (label == QLatin1String("Video output")) vo = value;
+                }
+                return vo == QLatin1String("libmpv");
+            }(),
+            5000);
+        for (const auto& [label, value] : engine_->diagnostics()) qInfo("  %s: %s", qPrintable(label), qPrintable(value));
+#endif
+    }
 };
 
+#ifdef Q_OS_WIN
 QTEST_MAIN(TestMpvEngine)
+#else
+int main(int argc, char** argv) {
+#ifdef Q_OS_MACOS
+    // The OpenGL context needs the cocoa platform plugin (offscreen has no OpenGL on macOS). Keep
+    // this process a background-only one: no Dock icon, no menu bar, never activated, so a test
+    // run can't take focus from whatever the user is doing. No window is ever created.
+    qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
+    QCoreApplication::setAttribute(Qt::AA_PluginApplication);
+#endif
+    // The GL profile the app must use too (app/main.cpp, before QApplication). Without it macOS
+    // gives a 2.1 legacy context and mpv falls back to videotoolbox-copy (measured, ADR-022).
+    MpvEngine::setDefaultSurfaceFormat();
+    QApplication app(argc, argv);
+    TestMpvEngine test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+#endif
 #include "tst_mpvengine.moc"

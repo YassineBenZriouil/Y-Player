@@ -19,7 +19,7 @@ scripts/build.sh ci                            # Release + unit tests (same as G
 ctest --preset mac-debug -LE integration       # unit tests (linux-debug on Linux)
 ```
 
-Run a single test directly with `QT_QPA_PLATFORM=offscreen build/mac-debug/bin/tst_<name>`; Qt and libmpv resolve through the build rpath, and ctest sets `QT_QPA_PLATFORM=offscreen` so no test ever shows a window.
+Run a single test directly with `QT_QPA_PLATFORM=offscreen build/mac-debug/bin/tst_<name>`; Qt and libmpv resolve through the build rpath, and ctest sets `QT_QPA_PLATFORM=offscreen` so no test ever shows a window. The one exception is `tst_mpvengine` on macOS: ctest runs it on the `cocoa` plugin (the only one with OpenGL there), and the test makes itself a background-only process (`QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM`, `AA_PluginApplication`: no Dock icon, never activated) and never creates a window. Run it directly with `QT_QPA_PLATFORM=cocoa build/mac-debug/bin/tst_mpvengine`.
 
 ## Suites
 
@@ -34,15 +34,15 @@ Run a single test directly with `QT_QPA_PLATFORM=offscreen build/mac-debug/bin/t
 | `tst_shortcutmap` | unit | default keys are unique and match `INIT.md` §12, duplicate rejection, override save/restore (including swaps and bad entries), reset |
 | `tst_mpvinfo` | unit | the loaded libmpv library matches the headers |
 | `tst_systeminfo` | unit | OS/CPU/GPU queries, plausible process age |
-| `tst_mpvengine` | integration | real libmpv playback in a 320×240 window, muted. Covers the 4 codecs/containers, a Unicode path, unplayable files, pause/seek/end/stop/replay, volume/mute, **100 open/stop cycles** and **20 engine lifecycles** with handle/thread growth checks, teardown time < 1 s, the COM-apartment regression (ADR-011). **Phase 5:** track listing/switching, external (UTF-8/RTL), malformed and missing subtitles, chapters, start position, speed/delay clamping, exact frame stepping, A-B loop, PNG screenshots, aspect/rotate/flip while playing, audio devices and channel layouts |
+| `tst_mpvengine` | integration | real libmpv playback, muted: in a 320×240 window on Windows; on macOS/Linux through the render API (ADR-022) into an offscreen 320×240 FBO, never a window. **Render API (macOS/Linux):** every codec draws frames with > 50 % non-black pixels, `open()` held until the renderer exists (start position kept), renderer replaced while playing (playback continues, picture returns), the real `MpvGlWidget` unshown via `grabFramebuffer()` (picture, orientation vs mpv's screenshot of the paused frame, widget-first and engine-first teardown), diagnostics report `libmpv`. Also covers the 4 codecs/containers, a Unicode path, unplayable files, pause/seek/end/stop/replay, volume/mute, **100 open/stop cycles** and **20 engine lifecycles** with handle/thread growth checks, teardown time < 1 s, the COM-apartment regression (ADR-011, Windows). **Phase 5:** track listing/switching, external (UTF-8/RTL), malformed and missing subtitles, chapters, start position, speed/delay clamping, exact frame stepping, A-B loop, PNG screenshots, aspect/rotate/flip while playing, audio devices and channel layouts |
 
 The integration test media lives in `tests/media/` (committed, ADR-013), and `tests/media/generate.sh` regenerates it. It includes `multitrack.mkv` (2 audio tracks, 2 subtitle tracks, 3 chapters), `external_rtl.srt` and `malformed.srt`.
 
 ## Environments
 
 - **Developer machine (Windows 11, RTX 3050):** every suite passes, and hardware decoding (`d3d11va`) is active for all 4 test codecs.
-- **macOS (Apple silicon, Homebrew Qt 6.12 + mpv 0.42):** every unit test passes. `tst_mpvengine` skips ("macOS/Linux video output is not implemented yet") until the render-API video path lands (`TO_MAC.md`, part B); it skips in `initTestCase`, before any window exists.
-- **Linux (GitHub Actions `ubuntu-24.04`, Qt 6.9.3 from aqtinstall, apt libmpv):** unit tests only; `tst_mpvengine` skips as on macOS. Not run yet when this was written; the first CI run is the check.
+- **macOS (Apple silicon, Homebrew Qt 6.12 + mpv 0.42):** every suite passes, `tst_mpvengine` included (27 cases, about 26 s), on an OpenGL 4.1 core context with `videotoolbox` hardware decoding for all 4 test codecs. The process stays `BackgroundOnly` and never takes focus. Only the headless render path is automated; the picture in the real app window has not been checked yet.
+- **Linux (GitHub Actions `ubuntu-24.04`, Qt 6.9.3 from aqtinstall, apt libmpv):** unit tests only (CI excludes `integration` off Windows). `tst_mpvengine` runs where `offscreen` can create a GLX context (an X display is reachable) and otherwise skips with "no OpenGL context on the "offscreen" platform plugin". Never run on Linux yet.
 - **GitHub Actions `windows-2025`:** no GPU and no audio device. Phase 2/3 CI runs are still to come. Whether mpv gets a D3D11 (WARP) output there is unconfirmed. If it can't create one, `tst_mpvengine` **skips** with "no D3D11 video output in this environment (not an engine failure)", so an unsupported environment is never reported as an engine bug. Software decoding and the null audio fallback are expected there.
 
 ## Manual checks that are not automated yet

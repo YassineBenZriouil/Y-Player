@@ -160,10 +160,19 @@ MainWindow::MainWindow(std::unique_ptr<IPlaybackEngine> engine, QString aboutTex
         mute->setIcon(glyphIcon(muted ? Glyph::Mute : Glyph::Volume));
     });
 
+#ifdef Q_OS_WIN
     // winId() creates the native window now, so mpv can attach before the first show.
     if (!engine_->attachVideoOutput(static_cast<quintptr>(video_->winId()))) {
         showError(tr("Video output could not be initialized; see the log for details."));
     }
+#else
+    // The engine draws into a widget of its own (render API, ADR-022); input stays on video_.
+    if (QWidget* surface = engine_->createVideoWidget(video_)) {
+        video_->setSurface(surface);
+    } else {
+        showError(tr("Video output could not be initialized; see the log for details."));
+    }
+#endif
     loadSettings();
     onStateChanged(engine_->state());
 }

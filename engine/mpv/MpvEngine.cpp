@@ -2,6 +2,12 @@
 
 #include "core/Adjustments.h"
 #include "core/TimeFormat.h"
+#ifndef Q_OS_WIN
+#include "engine/mpv/MpvGlWidget.h"
+#include "engine/mpv/MpvRenderContext.h"
+
+#include <QSurfaceFormat>
+#endif
 
 #include <QCoreApplication>
 #include <QDir>
@@ -81,8 +87,8 @@ constexpr Observed kObserved[] = {
 
 // ADR-006: mpv must not read config, run scripts, or act on its own input/drops.
 // ADR-003: present via gpu-next on D3D11 into our window, safe hardware decoding (Windows).
-// macOS/Linux: no video output yet (vo=null, never a window of mpv's own); TODO(part B): the
-// render API (vo=libmpv + mpv_render_context) drawing into VideoWidget (TO_MAC.md).
+// ADR-022 (macOS/Linux): vo=libmpv, mpv's OpenGL render API drawing into MpvGlWidget; never a
+// window of mpv's own.
 constexpr std::pair<const char*, const char*> kOptions[] = {
     {"config", "no"},
     {"load-scripts", "no"},
@@ -97,14 +103,17 @@ constexpr std::pair<const char*, const char*> kOptions[] = {
     {"vo", "gpu-next"},
     {"gpu-api", "d3d11"},
 #else
-    {"vo", "null"},  // TODO(part B): "libmpv" with a render context
+    {"vo", "libmpv"},
+    // Render as soon as mpv announces a frame instead of blocking the GUI thread (where the
+    // render API runs) until the frame's display time.
+    {"video-timing-offset", "0"},
 #endif
     {"hwdec", "auto-safe"},
     {"idle", "yes"},
 #ifdef Q_OS_WIN
     {"force-window", "yes"},  // keep the swapchain across files; paints black when idle
 #else
-    {"force-window", "no"},  // without an embedding target mpv would open a window of its own
+    {"force-window", "no"},  // the render API needs no window; never let mpv open one of its own
 #endif
     {"keep-open", "yes"},     // hold the last frame at EOF instead of unloading
     {"volume-max", "100"},
@@ -187,6 +196,9 @@ MpvEngine::MpvEngine(QObject* parent) : IPlaybackEngine(parent) {
 
 MpvEngine::~MpvEngine() {
     if (mpv_ == nullptr) return;
+#ifndef Q_OS_WIN
+    render_.reset();  // the renderer must go before the core, with its GL context current (ADR-022)
+#endif
     mpv_set_wakeup_callback(mpv_, nullptr, nullptr);  // no callback runs after this returns
     // mpv's teardown calls unmatched CoUninitialize() on its calling thread (measured, ADR-011).
     // On the UI thread that destroys Qt's OLE apartment and ~QApplication later crashes in
@@ -202,9 +214,9 @@ bool MpvEngine::attachVideoOutput(quintptr nativeWindow) {
     auto wid = static_cast<int64_t>(nativeWindow);
     mpv_set_option(mpv_, "wid", MPV_FORMAT_INT64, &wid);
 #else
-    // TODO(part B): mpv_render_context_create() for the video widget instead of --wid. Until then
-    // mpv runs with vo=null: playback, audio and every property work, no picture is drawn.
     Q_UNUSED(nativeWindow);
+    qCCritical(lcMpv) << "attachVideoOutput: no native-window video on this OS; use createVideoWidget()";
+    return false;
 #endif
     if (const int err = mpv_initialize(mpv_); err < 0) {
         qCCritical(lcMpv) << "mpv_initialize failed:" << mpv_error_string(err);
@@ -213,6 +225,60 @@ bool MpvEngine::attachVideoOutput(quintptr nativeWindow) {
     initialized_ = true;
     return true;
 }
+
+#ifndef Q_OS_WIN
+void MpvEngine::setDefaultSurfaceFormat() {
+#ifdef Q_OS_MACOS
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setVersion(4, 1);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(format);
+#endif
+}
+
+QWidget* MpvEngine::createVideoWidget(QWidget* parent) {
+    if (!initializeRenderOutput()) return nullptr;
+    return new MpvGlWidget(*this, parent);
+}
+
+bool MpvEngine::initializeRenderOutput() {
+    if (mpv_ == nullptr || initialized_) return false;
+    if (const int err = mpv_initialize(mpv_); err < 0) {
+        qCCritical(lcMpv) << "mpv_initialize failed:" << mpv_error_string(err);
+        return false;
+    }
+    initialized_ = true;
+    awaitRenderer_ = true;
+    return true;
+}
+
+MpvRenderContext* MpvEngine::createRenderContext(QOpenGLContext* gl, std::function<void()> makeCurrent,
+                                                 std::function<void()> doneCurrent) {
+    if (!ready() || render_) return nullptr;
+    render_ = MpvRenderContext::create(mpv_, gl, std::move(makeCurrent), std::move(doneCurrent));
+    if (!render_) {
+        Q_EMIT errorOccurred(tr("Video output could not be initialized; see the log for details."));
+    }
+    // Before the first renderer attempt open() was held back; from now on files open directly,
+    // without video if there is no renderer.
+    awaitRenderer_ = false;
+    if (std::optional<HeldOpen> held = std::exchange(heldOpen_, std::nullopt)) open(held->path, held->startSeconds);
+    // A replaced renderer: freeing the old one deselected the video track; select it again.
+    const int vid = std::exchange(videoToRestore_, 0);
+    if (render_ && vid > 0 && state_ != PlaybackState::Idle && state_ != PlaybackState::Error) {
+        selectTrack(TrackType::Video, vid);
+    }
+    return render_.get();
+}
+
+void MpvEngine::destroyRenderContext() {
+    if (!render_) return;
+    for (const Track& t : tracks_) {
+        if (t.type == TrackType::Video && t.selected) videoToRestore_ = t.id;
+    }
+    render_.reset();  // mpv disables video for the current file (it deselects the track)
+}
+#endif
 
 bool MpvEngine::ready() const { return mpv_ != nullptr && initialized_; }
 
@@ -250,6 +316,12 @@ void MpvEngine::open(const QString& path, double startSeconds) {
         fail(tr("the playback engine is not available"));
         return;
     }
+#ifndef Q_OS_WIN
+    if (awaitRenderer_) {  // mpv cannot start video before the renderer exists (render.h)
+        heldOpen_ = HeldOpen{path, startSeconds};
+        return;
+    }
+#endif
     setPause(false);  // mpv's pause flag persists across files; a new file should play
     if (startSeconds > 0.0) {
         command({"loadfile", path.toUtf8(), "replace", "-1", "start=" + QByteArray::number(startSeconds, 'f', 3)});
@@ -273,6 +345,9 @@ void MpvEngine::pause() {
 }
 
 void MpvEngine::stop() {
+#ifndef Q_OS_WIN
+    heldOpen_.reset();
+#endif
     if (ready()) command({"stop"});
 }
 
