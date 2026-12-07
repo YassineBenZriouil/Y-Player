@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Y-Player
+GenericName=Video Player
+Comment=Play video and audio files
+Exec=Y-Player %F
+Icon=y-player
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-m4v;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/vnd.avi;video/x-ms-wmv;video/x-flv;video/mp2t;video/mpeg;video/ogg;video/3gpp;audio/mpeg;audio/flac;audio/mp4;audio/x-opus+ogg;audio/ogg;audio/x-wav;audio/vnd.wave;audio/x-mpegurl;application/vnd.apple.mpegurl;audio/x-scpls;

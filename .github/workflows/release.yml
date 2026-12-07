@@ -1,0 +1,168 @@
+name: Release
+
+# ADR-025. A pushed tag vX.Y.Z builds the three packages and publishes them as a GitHub Release.
+# workflow_dispatch builds the same packages as workflow artifacts only (no Release), for testing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cmake_version="$(sed -nE 's/^project\(YPlayer VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
+          [[ -n "$cmake_version" ]] || { echo "::error::no project version in CMakeLists.txt"; exit 1; }
+          if [[ "$EVENT" == "push" ]]; then
+            if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::tag '$REF_NAME' is not vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+            fi
+            version="${REF_NAME#v}"
+            # The app reports the CMake version (About box, --version, Info.plist): bump it first.
+            if [[ "${version%%-*}" != "$cmake_version" ]]; then
+              echo "::error::tag $REF_NAME does not match project(VERSION $cmake_version) in CMakeLists.txt"; exit 1
+            fi
+          else
+            version="$cmake_version"
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Packaging Y-Player $version (prerelease: $prerelease)"
+
+  windows:
+    needs: meta
+    runs-on: windows-2025
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: deps
+          key: deps-${{ hashFiles('scripts/fetch_deps.py') }}
+      - name: Build and package
+        shell: pwsh
+        run: ./packaging/windows/make-zip.ps1 -Version $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Y-Player-windows-x64
+          path: build/package/Y-Player-${{ env.VERSION }}-windows-x64.zip
+          if-no-files-found: error
+
+  macos:
+    needs: meta
+    runs-on: macos-latest  # arm64
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: brew install qt mpv ninja pkgconf
+      - name: Build and package
+        run: bash packaging/macos/make-dmg.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Y-Player-macos-arm64
+          path: build/package/Y-Player-${{ env.VERSION }}-macos-arm64.dmg
+          if-no-files-found: error
+
+  linux:
+    needs: meta
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      QT_VERSION: "6.9.3"  # same pin as ci.yml and scripts/fetch_deps.py
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # ci.yml's packages plus the xcb libraries the Qt xcb platform plugin loads, which
+      # linuxdeploy-plugin-qt must find on the host to bundle.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build pkg-config libmpv-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libfontconfig1 libfreetype6 libdbus-1-3 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-xinput0 libxcb-sync1 libxcb-shm0 \
+            libxcb-xfixes0 libxcb-glx0
+      - uses: actions/cache@v6
+        id: qt-cache
+        with:
+          path: ${{ runner.temp }}/qt
+          key: qt-linux-${{ env.QT_VERSION }}-aqt3.3.0
+      - name: Install Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --quiet --disable-pip-version-check aqtinstall==3.3.0
+          python -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/qt"
+      - name: Build and package
+        run: |
+          export CMAKE_PREFIX_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
+          bash packaging/linux/make-appimage.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Y-Player-linux-x86_64
+          path: build/package/Y-Player-${{ env.VERSION }}-x86_64.AppImage
+          if-no-files-found: error
+
+  release:
+    # Only a pushed tag publishes; a workflow_dispatch run (even from a tag ref) stops at the artifacts.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [meta, windows, macos, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub Release
+        run: |
+          set -euo pipefail
+          ls -l dist
+          cat > notes.md <<EOF
+          Y-Player $VERSION for Windows (x64), macOS (Apple silicon) and Linux (x86_64).
+
+          - **Windows:** unzip \`Y-Player-$VERSION-windows-x64.zip\` anywhere and run \`Y-Player.exe\`. The build is not signed, so SmartScreen may ask for confirmation (More info, then Run anyway).
+          - **macOS:** open the \`.dmg\` and drag Y-Player to Applications. The app is ad-hoc signed but not notarized, so macOS blocks the first launch. Run \`xattr -dr com.apple.quarantine /Applications/Y-Player.app\` once, or try to open it, then choose **Open Anyway** in System Settings > Privacy & Security (on macOS 14 and earlier, right-click the app and choose **Open**).
+          - **Linux:** \`chmod +x Y-Player-$VERSION-x86_64.AppImage\` and run it. Built on Ubuntu 24.04 (needs glibc 2.39 or newer).
+          EOF
+          flags=()
+          [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+          gh release create "$TAG" --verify-tag --title "Y-Player $VERSION" --notes-file notes.md "${flags[@]}" \
+            "dist/Y-Player-$VERSION-windows-x64.zip" \
+            "dist/Y-Player-$VERSION-macos-arm64.dmg" \
+            "dist/Y-Player-$VERSION-x86_64.AppImage"

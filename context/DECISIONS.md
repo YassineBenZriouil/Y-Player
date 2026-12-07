@@ -443,3 +443,24 @@ Phase 6's settings window will edit the same keys, so no migration is needed.
 - `MainWindow.cpp` must opt the control bar, time readout, status label and volume slider into the roles (it still carries an inline error colour until then).
 - QSS has no transitions: only the tracks animate; every other state change is instant.
 - Not verified at the time of writing: Windows (Segoe metrics, high contrast, MSVC `/W4`, clang-tidy), Linux, real HiDPI screens (checked only at `QT_SCALE_FACTOR=2` offscreen), and the macOS reduced-motion read.
+
+---
+
+## ADR-025 — Release packaging: zip, dmg and AppImage from one tag
+
+**Status:** Accepted
+
+**Context:** Builds ran only in place against the developer's Qt and libmpv (`deps/` on Windows, Homebrew, distro packages). Nothing could be handed to someone without those installed, and there was no release process.
+
+**Decision**
+- **Trigger:** `.github/workflows/release.yml`. A pushed tag `vX.Y.Z[-suffix]` builds the three packages and publishes a GitHub Release with `gh release create` (`contents: write` on that job only; a suffix marks a pre-release). `workflow_dispatch` builds the same packages as workflow artifacts and never publishes, even from a tag ref. The version comes from the tag (without `v`) and must equal `project(VERSION)` in `CMakeLists.txt`, because the app reports that number (`--version`, About box, `Info.plist`); a dispatch uses the CMake version.
+- **Scripts in `packaging/`, runnable locally**, output under `build/package/` (gitignored). The workflow only installs dependencies and calls them.
+- **Windows** (`packaging/windows/make-zip.ps1`): `Y-Player-<v>-windows-x64.zip` with the exe, `libmpv-2.dll`, a fresh windeployqt run (same switches as the dev build) and the app-local MSVC runtime DLLs from the Visual Studio redist folder, so no VC++ redistributable install is needed.
+- **macOS** (`packaging/macos/make-dmg.sh`): `Y-Player-<v>-macos-arm64.dmg`. `macdeployqt -no-plugins` copies the Qt frameworks and libmpv's closure; the plugin set is explicit (cocoa, offscreen for headless smoke runs, macstyle) because Homebrew's full set pulls in QtQml/Quick/Pdf/Svg/VirtualKeyboard and leaves unresolvable references. `qt.conf` points Qt at `Contents/PlugIns`. `packaging/macos/bundle_dylibs.py` then walks every load command from the executable and each plugin, copies whatever still resolves outside the bundle, rewrites install names to `@rpath`, removes host `LC_RPATH`s, and deletes libraries nothing reaches; its `check` mode fails on any host path, unresolved reference or orphan. Everything is ad-hoc signed inside out (`codesign --force --deep -s -` last). dylibbundler was not needed. No Developer ID, no notarization: users clear the quarantine attribute (`xattr -dr com.apple.quarantine`) or allow the app under System Settings → Privacy & Security → Open Anyway (right-click → Open only up to macOS 14); the release notes say how.
+- **Linux** (`packaging/linux/make-appimage.sh`): `Y-Player-<v>-x86_64.AppImage`. `cmake --install` fills the AppDir (new install rules in `app/CMakeLists.txt`: the binary and `packaging/linux/y-player.desktop`, next to the existing hicolor icons); linuxdeploy `1-alpha-20251107-1` and linuxdeploy-plugin-qt `1-alpha-20250213-1`, pinned by SHA-256, bundle Qt (xcb + offscreen platform plugins) and libmpv with its dependencies. `APPIMAGE_EXTRACT_AND_RUN=1` (no FUSE on runners), `NO_STRIP=1`. The script ends with an offscreen `--version` run of the AppImage.
+
+**Consequences**
+- Releasing = bump `project(VERSION)`, commit, tag `vX.Y.Z`, push the tag.
+- The AppImage needs glibc ≥ the build host's (Ubuntu 24.04, 2.39); the dmg needs a macOS at least as new as the Homebrew bottles' target (the runner's), Apple silicon only.
+- The packages are only as reproducible as their inputs: Homebrew and apt versions float; Qt 6.9.3 (Windows, Linux) and libmpv (Windows) are pinned.
+- Not verified at the time of writing: the zip and the AppImage (only CI builds them), the dmg on a second Mac, Wayland (the AppImage ships xcb only and relies on XWayland), and file associations from inside an AppImage (`platform/linux/FileAssociations.cpp` writes the temporary mount path into the desktop entry instead of `$APPIMAGE`).

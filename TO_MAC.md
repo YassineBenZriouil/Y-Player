@@ -55,9 +55,15 @@ Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003); none of the new code is buil
   `ui/Icons.cpp` uses the Segoe icon fonts, so control icons are blank on macOS/Linux. The restyle work
   owns both files. The default subtitle font is `Segoe UI` (`core/PlaybackEngine.h`, `SubtitleStyle`);
   libass falls back to a system font.
-- **Packaging:** `.icns` (extend `scripts/make_icon.py`), `macdeployqt` plus bundling `libmpv` and its
-  FFmpeg dylibs, code signing and notarization. On Linux, an AppImage or Flatpak and an installed
-  `.desktop` file (today the file is written only when the user applies file associations).
+- **Packaging:** done for unsigned builds (ADR-025): `.github/workflows/release.yml` and `packaging/`
+  produce a self-contained, ad-hoc signed `.dmg` (macdeployqt + `bundle_dylibs.py` for libmpv and its
+  FFmpeg dylibs), an AppImage (linuxdeploy, with the installed `y-player.desktop` and hicolor icons) and
+  a Windows zip. Still open: Developer ID signing and notarization, an x86_64 or universal macOS build,
+  the dmg's minimum macOS (it inherits the Homebrew bottles' target, i.e. the runner's macOS), a Wayland
+  platform plugin in the AppImage (xcb only today), and the "Open with" desktop entry written from inside
+  an AppImage (it records the temporary mount path, not `$APPIMAGE`). The dmg was verified locally
+  (otool scan, `codesign --verify --deep --strict`, `hdiutil verify`, offscreen smoke run); the AppImage
+  and the zip have not been built anywhere yet: the first release workflow run is their test.
 - **Info.plist types:** the document types rely on `public.movie`/`public.audio` plus imported UTIs for
   mkv, webm, flv, ogv, vob, ogg, opus and pls. They have not been checked with LaunchServices yet
   ("Open With" in the Finder, and `registerExtensions` from the bundle).

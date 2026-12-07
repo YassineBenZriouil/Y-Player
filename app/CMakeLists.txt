@@ -33,6 +33,11 @@ if(UNIX AND NOT APPLE)
   endforeach()
   install(FILES resources/hicolor/scalable/apps/y-player.svg
           DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+  # Binary and desktop entry for packaging (packaging/linux/make-appimage.sh, ADR-025). The entry's
+  # file name is the kDesktopId that platform/linux/FileAssociations.cpp writes for "Open with".
+  install(TARGETS y-player RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/y-player.desktop"
+          DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 endif()
 set_target_properties(y-player PROPERTIES OUTPUT_NAME "Y-Player")
 target_link_libraries(y-player PRIVATE yp_core yp_engine_mpv yp_platform yp_ui)
@@ -48,7 +53,7 @@ if(WIN32)
     VERBATIM)
 endif()
 # macOS/Linux run in place against the system Qt and libmpv through the build rpath; bundling
-# (macdeployqt, dylib rpaths, AppImage) belongs to release packaging.
+# (macdeployqt, dylib rpaths, AppImage) is done by packaging/ (ADR-025).
 
 # Translations (ADR-019): i18n/*.ts compiled to .qm and embedded at :/i18n. `cmake --build . --target
 # update_translations` refreshes the .ts from the sources; i18n/fill_fr.py re-applies the French text.
