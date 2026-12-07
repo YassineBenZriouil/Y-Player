@@ -46,7 +46,7 @@ if [[ -n "$EXEONLY" ]]; then
   cmake --build --preset "$PRESET" --target y-player
 else
   cmake --build --preset "$PRESET"
-  ctest --preset "$PRESET" ${CTEST_ARGS[@]+"${CTEST_ARGS[@]}"}
+  ctest --preset "$PRESET" --output-on-failure ${CTEST_ARGS[@]+"${CTEST_ARGS[@]}"}
 fi
 
 if [[ "$OS" == "mac" ]]; then

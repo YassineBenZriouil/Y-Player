@@ -30,7 +30,7 @@ cd /d "%ROOT%" || goto fail
 cmake --preset %PRESET% || goto fail
 if defined EXEONLY goto exeonly
 cmake --build --preset %PRESET% || goto fail
-ctest --preset %PRESET% || goto fail
+ctest --preset %PRESET% --output-on-failure || goto fail
 goto built
 :exeonly
 cmake --build --preset %PRESET% --target y-player || goto fail
