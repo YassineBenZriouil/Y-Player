@@ -40,15 +40,15 @@ Evaluate technologies based on measured performance, compatibility, maturity, an
 
 Preferred starting architecture:
 
-- **Platform:** Windows 10/11, x64, with ARM64 support considered separately.
+- **Platform:** Windows 10/11, x64, with ARM64 support considered separately. (Later extended to macOS and Linux: ADR-020, ADR-021.)
 - **Language:** C++20 or newer where supported.
 - **Media engine:** libmpv as the initial candidate.
 - **Alternative media backend:** FFmpeg libraries when a custom playback pipeline is justified by measurable requirements.
-- **Rendering:** D3D11/D3D12 where appropriate, or the rendering path supported efficiently by the selected media engine.
-- **Hardware decoding:** Windows-supported hardware acceleration through the media backend.
+- **Rendering:** D3D11/D3D12 where appropriate on Windows, or the rendering path supported efficiently by the selected media engine (OpenGL through mpv's render API on macOS/Linux, ADR-022).
+- **Hardware decoding:** the platform's hardware acceleration through the media backend (D3D11VA on Windows, VideoToolbox on macOS, VA-API/NVDEC on Linux).
 - **UI:** Qt 6 Widgets or another proven desktop framework with minimal overhead.
 - **Build system:** CMake.
-- **Packaging:** A reproducible Windows installer and portable build where feasible.
+- **Packaging:** A reproducible Windows installer and portable build where feasible (plus a macOS `.dmg` and a Linux AppImage, ADR-025).
 - **Testing:** Automated unit, integration, playback, and performance tests.
 
 Do not automatically choose every technology in this list. Evaluate the actual capabilities, licensing, integration complexity, and performance of each candidate.

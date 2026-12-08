@@ -2,9 +2,11 @@
 
 ## Running
 
+Windows (`cmd.exe`):
+
 ```bat
 scripts\build.cmd            :: Debug build + all tests
-scripts\build.cmd ci         :: Release + clang-tidy + all tests (same as GitHub Actions)
+scripts\build.cmd ci         :: Release + clang-tidy + all tests (GitHub Actions sets YP_SKIP_INTEGRATION=1: unit tests only)
 ctest --preset debug -L integration   :: only the playback integration test
 ctest --preset debug -LE integration  :: only the fast unit tests
 ```
@@ -41,9 +43,9 @@ The integration test media lives in `tests/media/` (committed, ADR-013), and `te
 ## Environments
 
 - **Developer machine (Windows 11, RTX 3050):** every suite passes, and hardware decoding (`d3d11va`) is active for all 4 test codecs.
-- **macOS (Apple silicon, Homebrew Qt 6.12 + mpv 0.42):** every suite passes, `tst_mpvengine` included (27 cases, about 26 s), on an OpenGL 4.1 core context with `videotoolbox` hardware decoding for all 4 test codecs. The process stays `BackgroundOnly` and never takes focus. Only the headless render path is automated; the picture in the real app window has not been checked yet.
-- **Linux (GitHub Actions `ubuntu-24.04`, Qt 6.9.3 from aqtinstall, apt libmpv):** unit tests only (CI excludes `integration` off Windows). `tst_mpvengine` runs where `offscreen` can create a GLX context (an X display is reachable) and otherwise skips with "no OpenGL context on the "offscreen" platform plugin". Never run on Linux yet.
-- **GitHub Actions `windows-2025`:** no GPU and no audio device. Phase 2/3 CI runs are still to come. Whether mpv gets a D3D11 (WARP) output there is unconfirmed. If it can't create one, `tst_mpvengine` **skips** with "no D3D11 video output in this environment (not an engine failure)", so an unsupported environment is never reported as an engine bug. Software decoding and the null audio fallback are expected there.
+- **macOS (Apple silicon, Homebrew Qt 6.12 + mpv 0.42):** every suite passes, `tst_mpvengine` included (27 cases, about 26 s), on an OpenGL 4.1 core context with `videotoolbox` hardware decoding for all 4 test codecs. The process stays `BackgroundOnly` and never takes focus. Only the headless render path is automated. Headless captures of the real `MainWindow` + `MpvGlWidget` (`grabFramebuffer`) show correct frames, but the picture on screen in the real app window has not been checked yet.
+- **Linux (GitHub Actions `ubuntu-24.04`, Qt 6.9.3 from aqtinstall, apt libmpv):** unit tests only (CI excludes `integration` on every OS). `tst_mpvengine` runs where `offscreen` can create a GLX context (an X display is reachable) and otherwise skips with "no OpenGL context on the "offscreen" platform plugin". Never run on Linux yet.
+- **GitHub Actions `windows-2025`:** no GPU and no audio device. D3D11 falls back to WARP there, and `tst_mpvengine` crashed on the hosted runners (after about 95–110 s, with no output), so CI sets `YP_SKIP_INTEGRATION=1` and runs unit tests only. The integration test runs locally on real hardware only. Where mpv cannot create a D3D11 output at all, `tst_mpvengine` **skips** with "no D3D11 video output in this environment (not an engine failure)".
 
 ## Manual checks that are not automated yet
 

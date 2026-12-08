@@ -41,7 +41,7 @@ This file turns `INIT.md` into 10 ordered phases. Each phase ends with exit crit
 - Create the CMake project (C++20), with Debug, Release, and RelWithDebInfo presets.
 - Set up the directory layout: `app/`, `core/` (playback abstraction, state), `engine/mpv/`, `ui/`, `platform/win/`, `tests/`, `bench/`.
 - Define the `IPlaybackEngine` interface. The UI must never talk to libmpv directly.
-- Add structured logging with levels, written to a rotating file under `%LOCALAPPDATA%`.
+- Add structured logging with levels, written to a rotating file in the app data folder (`%LOCALAPPDATA%` on Windows; macOS/Linux use their `AppLocalDataLocation`, ADR-014).
 - Add a test framework (GoogleTest or Catch2), plus warnings-as-errors and clang-tidy.
 - Set up CI (GitHub Actions or a local script) that builds and runs the tests on every commit.
 - Write a skeleton `ARCHITECTURE.md`.
@@ -99,7 +99,7 @@ This file turns `INIT.md` into 10 ordered phases. Each phase ends with exit crit
 **Goal:** Make measured, verified efficiency gains without losing correctness.
 
 - Detect hardware: GPU, driver, supported decoders and profiles, display refresh rate, HDR, and audio devices.
-- Choose the decoder adaptively for each file (`d3d11va` → `d3d11va-copy` → software), and report the decoder that is actually active.
+- Choose the decoder adaptively for each file (on Windows `d3d11va` → `d3d11va-copy` → software; `videotoolbox` on macOS, `vaapi`/`nvdec` on Linux), and report the decoder that is actually active.
 - If a decoder fails mid-playback, fall back automatically while keeping the position, and never change the user's saved preference.
 - Verify zero-copy for each pipeline, and remove GPU→CPU→GPU round trips.
 - Tune presentation: display-sync / vsync, the swapchain depth, no redraws while paused, and no rendering stalls caused by the UI.

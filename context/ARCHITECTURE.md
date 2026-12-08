@@ -67,13 +67,13 @@ Input behaviour, verified with simulated input in Phase 2:
 - After clicking the video, keyboard shortcuts still reach Qt.
 - Double-click on the video toggles fullscreen.
 
-All window shortcuts are `QAction`s added to the window itself, so they keep working in fullscreen where the menu bar is hidden. Controls are `Qt::NoFocus`, so Space and the arrow keys never get stolen by a focused button or slider. Phase 7 has to revisit this for keyboard accessibility.
+All window shortcuts are `QAction`s added to the window itself, so they keep working in fullscreen where the menu bar is hidden. Controls are `Qt::TabFocus` (ADR-019): Tab reaches them for keyboard accessibility, but mouse clicks never give them focus, so Space and the arrow keys are not stolen by a clicked button or slider.
 
 ## Logging
 
 `yp::log::install()` (`core/Logging.*`) captures every `qDebug`/`qCInfo`/... call:
 
-- **File:** `%LOCALAPPDATA%\Y-Player\logs\y-player.log`, rotated at 5 MB, keeping 3 old files.
+- **File:** `logs/y-player.log` in the app data folder (`AppLocalDataLocation`: `%LOCALAPPDATA%\Y-Player` on Windows, `~/Library/Application Support/Y-Player` on macOS, `~/.local/share/Y-Player` on Linux), rotated at 5 MB, keeping 3 old files.
 - **Format:** `<UTC ISO-8601 ms> <level> [<category>] tid=<thread> <message>`, with exactly one line per record.
 - **Categories:** `yp.app`, `yp.mpv`. mpv's own warnings and errors are forwarded into `yp.mpv`. Release builds turn off `yp.*.debug`. `QT_LOGGING_RULES=yp.*.debug=true` turns on state, seek and restart traces.
 
@@ -89,12 +89,12 @@ All window shortcuts are `QAction`s added to the window itself, so they keep wor
 
 ## Build layout
 
-- `CMakeLists.txt` (root) adds every module. The presets in `CMakePresets.json` are `debug`, `release`, `relwithdebinfo`, and `ci` (Release + clang-tidy).
-- `cmake/YpTargetDefaults.cmake` applies the same settings to every target: C++20, `/W4 /WX /permissive- /utf-8`, root-relative includes, and optional clang-tidy.
-- `cmake/Libmpv.cmake` defines the `Mpv::Mpv` target and generates the MSVC import lib from the DLL.
+- `CMakeLists.txt` (root) adds every module. The presets in `CMakePresets.json` are `debug`, `release`, `relwithdebinfo`, and `ci` (Release + clang-tidy) on Windows, and `mac-debug`, `mac-release`, `linux-debug`, `linux-release` on macOS/Linux.
+- `cmake/YpTargetDefaults.cmake` applies the same settings to every target: C++20, `/W4 /WX /permissive- /utf-8` with MSVC or `-Wall -Wextra -Werror` with Clang/GCC, root-relative includes, and optional clang-tidy.
+- `cmake/Libmpv.cmake` defines the `Mpv::Mpv` target: on Windows it generates the MSVC import lib from the DLL in `deps/mpv`; on macOS/Linux it uses pkg-config, else `find_library`.
 - `engine/mpv/CMakeLists.txt` finds `Qt6::OpenGL`/`Qt6::OpenGLWidgets` (`GLOBAL`, so the static library's link dependencies resolve in `app/` and `tests/`) and adds the render-API sources on macOS/Linux only.
-- All executables (the app and the tests) are output to `build/<preset>/bin/`. libmpv is copied there, and `windeployqt` deploys Qt next to `Y-Player.exe`.
-- `deps/` (gitignored) holds the pinned Qt and libmpv, fetched by `scripts/fetch_deps.py`.
+- All executables (the app and the tests) are output to `build/<preset>/bin/`. On Windows libmpv is copied there and `windeployqt` deploys Qt next to `Y-Player.exe`; macOS/Linux run in place against the system Qt and libmpv through the build rpath (bundling is in `packaging/`, ADR-025).
+- `deps/` (gitignored) holds the pinned Windows Qt and libmpv, fetched by `scripts/fetch_deps.py` (off Windows it prints the package-manager steps).
 
 ## UI behaviour (Phase 5)
 
@@ -117,10 +117,10 @@ All window shortcuts are `QAction`s added to the window itself, so they keep wor
 
 ## Look and language (Phase 7, ADR-018/019)
 
-- **Theme:** `ui/Theme` applies the brand palette, or the system palette under high contrast. `MainWindow::applyCurrentTheme()` re-creates the glyph icons afterwards.
+- **Theme:** `ui/Theme` applies the YBZ Design System palette from `ui/YbzTokens.h` (Fusion + palette + generated QSS, ADR-024), or under high contrast the native `windows11` style and system colours on Windows and the high-contrast YBZ tokens elsewhere. Glyph icons (the `ui/icons/*.svg` outlines) are tinted from the palette at paint time (`ui/Icons.h`), so they follow a theme change on the next repaint; `MainWindow::applyCurrentTheme()` still re-creates them (`refreshIcons()`), which is harmless but not required.
 - **Fullscreen controls:** a focus-less tool window (`overlay_`) that the control bar is reparented into.
 - **Translations:** `.qm` files are embedded at `:/i18n`, and `main.cpp` installs the `QTranslator` before any window is created.
-- **Icon:** the exe icon comes from `app/y-player.rc` (Windows); the window icon is `:/icons/y-player.png`. The macOS bundle (`app/Info.plist.in`) has no `.icns` yet.
+- **Icon** (ADR-023): the exe icon comes from `app/y-player.rc` (`resources/y-player.ico`, Windows); the macOS bundle carries `resources/y-player.icns` in `Contents/Resources` (`MACOSX_BUNDLE_ICON_FILE`). The qrc `branding` (prefix `/icons`) embeds the hicolor PNGs (16 to 512 px) and `y-player-macos.png`; `main.cpp` sets the window icon from the hicolor sizes on Windows/Linux and from the padded Big Sur tile on macOS (it also becomes the Dock icon). Linux installs the hicolor PNGs and `scalable/apps/y-player.svg` under `share/icons/hicolor` for the desktop entry's `Icon=y-player`.
 
 ## Planned modules (from `context/INIT.md` §4, added in their phases)
 

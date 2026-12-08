@@ -3,15 +3,25 @@
 <context>
     <name>About</name>
     <message>
-        <location filename="../app/main.cpp" line="+88" />
+        <location filename="../app/main.cpp" line="+113" />
         <source>&lt;h3&gt;Y-Player %1&lt;/h3&gt;&lt;p&gt;A fast, hardware-accelerated video player for Windows.&lt;/p&gt;&lt;p&gt;Built with Qt %2 and libmpv (client API %3).&lt;br&gt;Licensed under the GNU GPL, version 3 or later.&lt;/p&gt;</source>
         <translation>&lt;h3&gt;Y-Player %1&lt;/h3&gt;&lt;p&gt;Un lecteur vidéo rapide pour Windows, avec accélération matérielle.&lt;/p&gt;&lt;p&gt;Conçu avec Qt %2 et libmpv (API client %3).&lt;br&gt;Distribué sous licence GNU GPL, version 3 ou ultérieure.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location line="+6" />
+        <source>&lt;h3&gt;Y-Player %1&lt;/h3&gt;&lt;p&gt;A fast, hardware-accelerated video player.&lt;/p&gt;&lt;p&gt;Built with Qt %2 and libmpv (client API %3).&lt;br&gt;Licensed under the GNU GPL, version 3 or later.&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;Y-Player %1&lt;/h3&gt;&lt;p&gt;Un lecteur vidéo rapide, avec accélération matérielle.&lt;/p&gt;&lt;p&gt;Conçu avec Qt %2 et libmpv (API client %3).&lt;br&gt;Distribué sous licence GNU GPL, version 3 ou ultérieure.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location line="+7" />
+        <source>&lt;p&gt;Designed and built by &lt;a href="https://ybz.vercel.app"&gt;Yassine Ben Zriouil&lt;/a&gt;.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Conçu et développé par &lt;a href="https://ybz.vercel.app"&gt;Yassine Ben Zriouil&lt;/a&gt;.&lt;/p&gt;</translation>
     </message>
 </context>
 <context>
     <name>Diagnostics</name>
     <message>
-        <location filename="../engine/mpv/MpvEngine.cpp" line="+433" />
+        <location filename="../engine/mpv/MpvEngine.cpp" line="+527" />
         <source>File</source>
         <translation>Fichier</translation>
     </message>
@@ -192,15 +202,380 @@
     </message>
 </context>
 <context>
-    <name>DiagnosticsDialog</name>
+    <name>Profiles</name>
     <message>
-        <location filename="../ui/DiagnosticsDialog.cpp" line="+17" />
-        <location line="+9" />
+        <location filename="../core/PlayerSettings.cpp" line="+183" />
+        <source>Balanced (default)</source>
+        <translation>Équilibré (par défaut)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>High quality</source>
+        <translation>Haute qualité</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Power saver</source>
+        <translation>Économie d'énergie</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <location filename="../ui/MainWindowMenus.cpp" line="+33" />
+        <source>Track %1</source>
+        <translation>Piste %1</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source> — external</source>
+        <translation> — externe</translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <location filename="../ui/SettingsDialog.cpp" line="+57" />
+        <source>Flat</source>
+        <translation>Neutre</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Bass boost</source>
+        <translation>Basses renforcées</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Treble boost</source>
+        <translation>Aigus renforcés</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Voice</source>
+        <translation>Voix</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Loudness</source>
+        <translation>Loudness</translation>
+    </message>
+</context>
+<context>
+    <name>yp::mpv::MpvEngine</name>
+    <message>
+        <location filename="../engine/mpv/MpvEngine.cpp" line="-302" />
+        <source>Video output could not be initialized; see the log for details.</source>
+        <translation>Impossible d'initialiser la sortie vidéo ; voir le journal pour plus de détails.</translation>
+    </message>
+    <message>
+        <location line="+56" />
+        <source>the playback engine is not available</source>
+        <translation>le moteur de lecture n'est pas disponible</translation>
+    </message>
+    <message>
+        <location line="+373" />
+        <source>Screenshot failed: %1</source>
+        <translation>Échec de la capture : %1</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>Cannot load subtitles "%1": %2</source>
+        <translation>Impossible de charger les sous-titres « %1 » : %2</translation>
+    </message>
+    <message>
+        <location line="+12" />
+        <source>Audio device disconnected; switched to the system default.</source>
+        <translation>Périphérique audio déconnecté ; retour au périphérique par défaut.</translation>
+    </message>
+    <message>
+        <location line="+125" />
+        <source>Cannot play "%1": %2</source>
+        <translation>Impossible de lire « %1 » : %2</translation>
+    </message>
+</context>
+<context>
+    <name>yp::ui</name>
+    <message>
+        <location filename="../ui/ShortcutMap.cpp" line="+17" />
+        <source>&amp;Open Files...</source>
+        <translation>&amp;Ouvrir des fichiers...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Add Files to Playlist...</source>
+        <translation>&amp;Ajouter à la liste de lecture...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Load &amp;Subtitle File...</source>
+        <translation>Charger des &amp;sous-titres...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Load Playlist...</source>
+        <translation>&amp;Charger une liste de lecture...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Sa&amp;ve Playlist...</source>
+        <translation>En&amp;registrer la liste de lecture...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>E&amp;xit</source>
+        <translation>&amp;Quitter</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>&amp;Play / Pause</source>
+        <translation>&amp;Lecture / Pause</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Stop</source>
+        <translation>&amp;Arrêt</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Pre&amp;vious File</source>
+        <translation>Fichier &amp;précédent</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Next File</source>
+        <translation>Fichier &amp;suivant</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Seek &amp;Forward 5 s</source>
+        <translation>&amp;Avancer de 5 s</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Seek &amp;Backward 5 s</source>
+        <translation>&amp;Reculer de 5 s</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Seek Forward 30 s</source>
+        <translation>Avancer de 30 s</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Seek Backward 30 s</source>
+        <translation>Reculer de 30 s</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Next &amp;Frame</source>
+        <translation>&amp;Image suivante</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Previous F&amp;rame</source>
+        <translation>I&amp;mage précédente</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Faster (+0.1)</source>
+        <translation>Plus rapide (+0,1)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Slower (-0.1)</source>
+        <translation>Plus lent (-0,1)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Normal Speed</source>
+        <translation>Vitesse normale</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Set A-B Point / Clear</source>
+        <translation>Définir le point A-B / Effacer</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Clear A-B Repeat</source>
+        <translation>Effacer la répétition A-B</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Next Chapter</source>
+        <translation>Chapitre suivant</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Previous Chapter</source>
+        <translation>Chapitre précédent</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Cycle Repeat Mode</source>
+        <translation>Changer de mode de répétition</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>S&amp;huffle</source>
+        <translation>Lecture &amp;aléatoire</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Resume From Last Position</source>
+        <translation>&amp;Reprendre à la dernière position</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Add &amp;Bookmark</source>
+        <translation>Ajouter un &amp;signet</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Volume &amp;Up</source>
+        <translation>&amp;Monter le volume</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Volume &amp;Down</source>
+        <translation>&amp;Baisser le volume</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Mute</source>
+        <translation>&amp;Muet</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Next Audio &amp;Track</source>
+        <translation>&amp;Piste audio suivante</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Audio Delay +100 ms</source>
+        <translation>Décalage audio +100 ms</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Audio Delay -100 ms</source>
+        <translation>Décalage audio -100 ms</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Reset Audio Delay</source>
+        <translation>Réinitialiser le décalage audio</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Next Subtitle &amp;Track</source>
+        <translation>&amp;Piste de sous-titres suivante</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Subtitle Delay +100 ms</source>
+        <translation>Décalage des sous-titres +100 ms</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Subtitle Delay -100 ms</source>
+        <translation>Décalage des sous-titres -100 ms</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Reset Subtitle Delay</source>
+        <translation>Réinitialiser le décalage des sous-titres</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Subtitle &amp;Style...</source>
+        <translation>&amp;Style des sous-titres...</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>&amp;Fullscreen</source>
+        <translation>&amp;Plein écran</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Exit Fullscreen</source>
+        <translation>Quitter le plein écran</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Save &amp;Screenshot</source>
+        <translation>Enregistrer une &amp;capture</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Save Screenshot (Without Subtitles)</source>
+        <translation>Enregistrer une capture (sans sous-titres)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Cycle Aspect Ratio</source>
+        <translation>Changer de format d'image</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Rotate 90° Clockwise</source>
+        <translation>Pivoter de 90° (sens horaire)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Flip &amp;Horizontally</source>
+        <translation>Retourner &amp;horizontalement</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Flip &amp;Vertically</source>
+        <translation>Retourner &amp;verticalement</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Always on &amp;Top</source>
+        <translation>&amp;Toujours au premier plan</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Borderless Window</source>
+        <translation>Fenêtre &amp;sans bordure</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>&amp;Playlist</source>
+        <translation>&amp;Liste de lecture</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Settings...</source>
+        <translation>&amp;Paramètres...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Diagnostics</source>
+        <translation>&amp;Diagnostics</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;Keyboard Shortcuts...</source>
+        <translation>&amp;Raccourcis clavier...</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>&amp;About Y-Player</source>
+        <translation>À &amp;propos de Y-Player</translation>
+    </message>
+</context>
+<context>
+    <name>yp::ui::DiagnosticsDialog</name>
+    <message>
+        <location filename="../ui/DiagnosticsDialog.cpp" line="+19" />
+        <location line="+20" />
         <source>Diagnostics</source>
         <translation>Diagnostics</translation>
     </message>
     <message>
-        <location line="-5" />
+        <location line="-11" />
         <source>Property</source>
         <translation>Propriété</translation>
     </message>
@@ -210,40 +585,41 @@
         <translation>Valeur</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+15" />
         <source>Copy to Clipboard</source>
         <translation>Copier dans le presse-papiers</translation>
     </message>
 </context>
 <context>
-    <name>MainWindow</name>
+    <name>yp::ui::MainWindow</name>
     <message>
-        <location filename="../ui/MainWindow.cpp" line="+103" />
+        <location filename="../ui/MainWindow.cpp" line="+113" />
         <source>Video</source>
         <translation>Vidéo</translation>
     </message>
     <message>
-        <location line="+31" />
+        <location line="+33" />
         <source>No file loaded</source>
         <translation>Aucun fichier chargé</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
         <source>Status</source>
         <translation>État</translation>
     </message>
     <message>
-        <location line="+16" />
+        <location line="+22" />
         <source>Screenshot saved: %1</source>
         <translation>Capture enregistrée : %1</translation>
     </message>
     <message>
-        <location line="+14" />
+        <location line="+15" />
+        <location line="+7" />
         <source>Video output could not be initialized; see the log for details.</source>
         <translation>Impossible d'initialiser la sortie vidéo ; voir le journal pour plus de détails.</translation>
     </message>
     <message>
-        <location line="+27" />
+        <location line="+33" />
         <source>Seek</source>
         <translation>Position</translation>
     </message>
@@ -253,7 +629,7 @@
         <translation>Les flèches gauche et droite avancent ou reculent, Début et Fin vont aux extrémités</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+13" />
         <source>Position</source>
         <translation>Position</translation>
     </message>
@@ -280,7 +656,7 @@
             <numerusform>%n fichier ajouté à la liste de lecture</numerusform><numerusform>%n fichiers ajoutés à la liste de lecture</numerusform></translation>
     </message>
     <message>
-        <location line="+49" />
+        <location line="+53" />
         <source>&amp;Pause</source>
         <translation>&amp;Pause</translation>
     </message>
@@ -290,12 +666,12 @@
         <translation>&amp;Lecture</translation>
     </message>
     <message>
-        <location line="+14" />
+        <location line="+19" />
         <source>Resumed at %1</source>
         <translation>Reprise à %1</translation>
     </message>
     <message>
-        <location line="+37" />
+        <location line="+43" />
         <source>Volume %1%</source>
         <translation>Volume %1 %</translation>
     </message>
@@ -351,7 +727,7 @@
     </message>
     <message>
         <location line="+2" />
-        <location filename="../ui/MainWindowMenus.cpp" line="+68" />
+        <location filename="../ui/MainWindowMenus.cpp" line="+33" />
         <source>A-B repeat off</source>
         <translation>Répétition A-B désactivée</translation>
     </message>
@@ -406,7 +782,7 @@
         <translation>Impossible de créer le dossier de captures %1</translation>
     </message>
     <message>
-        <location line="+57" />
+        <location line="+58" />
         <source>Open Files</source>
         <translation>Ouvrir des fichiers</translation>
     </message>
@@ -466,7 +842,7 @@
         <translation>décodage matériel (%1)</translation>
     </message>
     <message>
-        <location line="+109" />
+        <location line="+112" />
         <source>Seek &amp;Forward %1 s</source>
         <translation>&amp;Avancer de %1 s</translation>
     </message>
@@ -603,12 +979,12 @@
         <translation>À propos de Y-Player</translation>
     </message>
     <message>
-        <location line="+18" />
+        <location line="+24" />
         <source>Runs on the CPU: with hardware decoding it adds a GPU-to-CPU copy per frame</source>
         <translation>S'exécute sur le processeur : avec le décodage matériel, ajoute une copie GPU vers CPU par image</translation>
     </message>
     <message>
-        <location line="+12" />
+        <location line="+13" />
         <source>&amp;File</source>
         <translation>&amp;Fichier</translation>
     </message>
@@ -649,12 +1025,12 @@
     </message>
     <message>
         <location line="+2" />
-        <location line="+165" />
+        <location line="+168" />
         <source>Off</source>
         <translation>Désactivé</translation>
     </message>
     <message>
-        <location line="-165" />
+        <location line="-168" />
         <source>Repeat One</source>
         <translation>Répéter le fichier</translation>
     </message>
@@ -790,7 +1166,7 @@
         <translation>Effacer les fichiers récents</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+9" />
         <source>%1×</source>
         <translation>%1×</translation>
     </message>
@@ -821,54 +1197,47 @@
     </message>
 </context>
 <context>
-    <name>MpvEngine</name>
+    <name>yp::ui::PlaylistPanel</name>
     <message>
-        <location filename="../engine/mpv/MpvEngine.cpp" line="-237" />
-        <source>the playback engine is not available</source>
-        <translation>le moteur de lecture n'est pas disponible</translation>
-    </message>
-    <message>
-        <location line="+364" />
-        <source>Screenshot failed: %1</source>
-        <translation>Échec de la capture : %1</translation>
-    </message>
-    <message>
-        <location line="+5" />
-        <source>Cannot load subtitles "%1": %2</source>
-        <translation>Impossible de charger les sous-titres « %1 » : %2</translation>
-    </message>
-    <message>
-        <location line="+12" />
-        <source>Audio device disconnected; switched to the system default.</source>
-        <translation>Périphérique audio déconnecté ; retour au périphérique par défaut.</translation>
-    </message>
-    <message>
-        <location line="+125" />
-        <source>Cannot play "%1": %2</source>
-        <translation>Impossible de lire « %1 » : %2</translation>
-    </message>
-</context>
-<context>
-    <name>PlaylistPanel</name>
-    <message>
-        <location filename="../ui/PlaylistPanel.cpp" line="+14" />
-        <location line="+13" />
+        <location filename="../ui/PlaylistPanel.cpp" line="+142" />
+        <location line="+10" />
+        <location line="+32" />
         <source>Playlist</source>
         <translation>Liste de lecture</translation>
     </message>
     <message>
-        <location line="+6" />
-        <location line="+21" />
+        <location line="-28" />
+        <source>Number of files</source>
+        <translation>Nombre de fichiers</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Close</source>
+        <translation>Fermer</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>No files yet</source>
+        <translation>Aucun fichier pour l'instant</translation>
+    </message>
+    <message>
+        <location line="+0" />
+        <source>Drop files here, or click + below.</source>
+        <translation>Déposez des fichiers ici, ou cliquez sur + ci-dessous.</translation>
+    </message>
+    <message>
+        <location line="+19" />
+        <location line="+31" />
         <source>Remove</source>
         <translation>Retirer</translation>
     </message>
     <message>
-        <location line="-10" />
+        <location line="-19" />
         <source>Play</source>
         <translation>Lire</translation>
     </message>
     <message>
-        <location line="+3" />
+        <location line="+5" />
         <source>Add Files...</source>
         <translation>Ajouter des fichiers...</translation>
     </message>
@@ -878,7 +1247,7 @@
         <translation>Vider la liste de lecture</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+12" />
         <source>Add...</source>
         <translation>Ajouter...</translation>
     </message>
@@ -887,102 +1256,27 @@
         <source>Clear</source>
         <translation>Vider</translation>
     </message>
-    <message>
-        <source>Close</source>
-        <translation>Fermer</translation>
-    </message>
-    <message>
-        <source>Number of files</source>
-        <translation>Nombre de fichiers</translation>
-    </message>
-    <message>
-        <source>No files yet</source>
-        <translation>Aucun fichier pour l'instant</translation>
-    </message>
-    <message>
-        <source>Drop files here, or click + below.</source>
-        <translation>Déposez des fichiers ici, ou cliquez sur + ci-dessous.</translation>
-    </message>
 </context>
 <context>
-    <name>Profiles</name>
+    <name>yp::ui::SettingsDialog</name>
     <message>
-        <location filename="../core/PlayerSettings.cpp" line="+185" />
-        <source>Balanced (default)</source>
-        <translation>Équilibré (par défaut)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>High quality</source>
-        <translation>Haute qualité</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Power saver</source>
-        <translation>Économie d'énergie</translation>
-    </message>
-</context>
-<context>
-    <name>QObject</name>
-    <message>
-        <location filename="../ui/MainWindowMenus.cpp" line="-334" />
-        <source>Track %1</source>
-        <translation>Piste %1</translation>
-    </message>
-    <message>
-        <location line="+3" />
-        <source> — external</source>
-        <translation> — externe</translation>
-    </message>
-</context>
-<context>
-    <name>Settings</name>
-    <message>
-        <location filename="../ui/SettingsDialog.cpp" line="+53" />
-        <source>Flat</source>
-        <translation>Neutre</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Bass boost</source>
-        <translation>Basses renforcées</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Treble boost</source>
-        <translation>Aigus renforcés</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Voice</source>
-        <translation>Voix</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Loudness</source>
-        <translation>Loudness</translation>
-    </message>
-</context>
-<context>
-    <name>SettingsDialog</name>
-    <message>
-        <location line="+6" />
+        <location filename="../ui/SettingsDialog.cpp" line="+6" />
         <source>Settings</source>
         <translation>Paramètres</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+18" />
         <location line="+2" />
         <source>Search settings</source>
         <translation>Rechercher dans les paramètres</translation>
     </message>
     <message>
-        <location line="+6" />
+        <location line="+8" />
         <source>Categories</source>
         <translation>Catégories</translation>
     </message>
     <message>
-        <location line="+9" />
+        <location line="+17" />
         <source>General</source>
         <translation>Général</translation>
     </message>
@@ -1012,13 +1306,27 @@
         <translation>Toujours au premier plan</translation>
     </message>
     <message>
-        <location line="+1" />
-        <location line="+4" />
+        <location line="+2" />
         <source>Follow Windows</source>
         <translation>Suivre Windows</translation>
     </message>
     <message>
-        <location line="-3" />
+        <location line="+1" />
+        <source>Windows high-contrast mode always takes precedence</source>
+        <translation>Le mode contraste élevé de Windows est toujours prioritaire</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>Follow the system</source>
+        <translation>Suivre le système</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>The system's increased-contrast setting always takes precedence</source>
+        <translation>Le réglage de contraste élevé du système est toujours prioritaire</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>Dark</source>
         <translation>Sombre</translation>
     </message>
@@ -1031,11 +1339,6 @@
         <location line="+1" />
         <source>Theme</source>
         <translation>Thème</translation>
-    </message>
-    <message>
-        <location line="+0" />
-        <source>Windows high-contrast mode always takes precedence</source>
-        <translation>Le mode contraste élevé de Windows est toujours prioritaire</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1150,12 +1453,12 @@
     </message>
     <message>
         <location line="+1" />
-        <location line="+60" />
+        <location line="+76" />
         <source>Never</source>
         <translation>Jamais</translation>
     </message>
     <message>
-        <location line="-59" />
+        <location line="-75" />
         <source>Deinterlacing</source>
         <translation>Désentrelacement</translation>
     </message>
@@ -1170,12 +1473,14 @@
         <translation>Accélération matérielle</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+3" />
+        <location line="+6" />
+        <location line="+5" />
         <source>Automatic (recommended)</source>
         <translation>Automatique (recommandé)</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-10" />
         <source>D3D11 (zero-copy)</source>
         <translation>D3D11 (sans copie)</translation>
     </message>
@@ -1186,16 +1491,49 @@
     </message>
     <message>
         <location line="+1" />
+        <location line="+11" />
         <source>NVIDIA NVDEC</source>
         <translation>NVIDIA NVDEC</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-10" />
+        <location line="+5" />
+        <location line="+8" />
         <source>Off (software decoding)</source>
         <translation>Désactivé (décodage logiciel)</translation>
     </message>
     <message>
+        <location line="-10" />
+        <source>VideoToolbox (zero-copy)</source>
+        <translation>VideoToolbox (sans copie)</translation>
+    </message>
+    <message>
         <location line="+1" />
+        <source>VideoToolbox with copy-back (compatible with CPU filters)</source>
+        <translation>VideoToolbox avec recopie (compatible avec les filtres CPU)</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>VA-API (zero-copy)</source>
+        <translation>VA-API (sans copie)</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>VA-API with copy-back (compatible with CPU filters)</source>
+        <translation>VA-API avec recopie (compatible avec les filtres CPU)</translation>
+    </message>
+    <message>
+        <location line="+2" />
+        <source>NVIDIA NVDEC with copy-back</source>
+        <translation>NVIDIA NVDEC avec recopie</translation>
+    </message>
+    <message>
+        <location line="+1" />
+        <source>Automatic with copy-back</source>
+        <translation>Automatique avec recopie</translation>
+    </message>
+    <message>
+        <location line="+3" />
         <source>Hardware decoding</source>
         <translation>Décodage matériel</translation>
     </message>
@@ -1242,12 +1580,12 @@
     <message>
         <location line="+1" />
         <location line="+18" />
-        <location line="+68" />
+        <location line="+77" />
         <source>Automatic</source>
         <translation>Automatique</translation>
     </message>
     <message>
-        <location line="-85" />
+        <location line="-94" />
         <source>BT.2390</source>
         <translation>BT.2390</translation>
     </message>
@@ -1567,14 +1905,26 @@
         <translation>Associations de fichiers</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
+        <location line="+4" />
+        <location line="+4" />
         <source>Open with Y-Player</source>
         <translation>Ouvrir avec Y-Player</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="-7" />
         <source>Adds Y-Player to Open with for the checked types, for this Windows user only. Windows asks you to confirm the default player in Settings.</source>
         <translation>Ajoute Y-Player au menu Ouvrir avec pour les types cochés, pour cet utilisateur Windows uniquement. Windows vous demande de confirmer le lecteur par défaut dans les Paramètres.</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>Makes Y-Player the default player for the checked types. To hand a type to another app, use Get Info in the Finder.</source>
+        <translation>Fait de Y-Player le lecteur par défaut pour les types cochés. Pour confier un type à une autre app, utilisez Lire les informations dans le Finder.</translation>
+    </message>
+    <message>
+        <location line="+4" />
+        <source>Makes Y-Player the default player for the checked types, for this user only.</source>
+        <translation>Fait de Y-Player le lecteur par défaut pour les types cochés, pour cet utilisateur uniquement.</translation>
     </message>
     <message>
         <location line="+4" />
@@ -1652,7 +2002,7 @@
         <translation>Fichiers journaux</translation>
     </message>
     <message>
-        <location line="+97" />
+        <location line="+134" />
         <source>%1k</source>
         <translation>%1k</translation>
     </message>
@@ -1677,25 +2027,30 @@
         <translation>Ouvrir les applications par défaut de Windows</translation>
     </message>
     <message>
-        <location line="+24" />
+        <location line="+26" />
         <source>Saved. To make Y-Player the default, choose it in Windows default apps.</source>
         <translation>Enregistré. Pour faire de Y-Player le lecteur par défaut, choisissez-le dans les applications par défaut de Windows.</translation>
     </message>
     <message>
-        <location line="+1" />
+        <location line="+2" />
+        <source>Saved.</source>
+        <translation>Enregistré.</translation>
+    </message>
+    <message>
+        <location line="+2" />
         <source>Could not update associations: %1</source>
         <translation>Impossible de mettre à jour les associations : %1</translation>
     </message>
 </context>
 <context>
-    <name>ShortcutDialog</name>
+    <name>yp::ui::ShortcutDialog</name>
     <message>
-        <location filename="../ui/ShortcutDialog.cpp" line="+17" />
+        <location filename="../ui/ShortcutDialog.cpp" line="+20" />
         <source>Keyboard Shortcuts</source>
         <translation>Raccourcis clavier</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+11" />
         <source>Action</source>
         <translation>Action</translation>
     </message>
@@ -1705,7 +2060,7 @@
         <translation>Raccourci</translation>
     </message>
     <message>
-        <location line="+21" />
+        <location line="+28" />
         <source>Assign</source>
         <translation>Attribuer</translation>
     </message>
@@ -1720,17 +2075,17 @@
         <translation>Raccourci :</translation>
     </message>
     <message>
-        <location line="+27" />
+        <location line="+31" />
         <source>All shortcuts restored to their defaults.</source>
         <translation>Tous les raccourcis ont été rétablis.</translation>
     </message>
     <message>
-        <location line="+38" />
+        <location line="+40" />
         <source>%1 is already used by "%2". Change that shortcut first.</source>
         <translation>%1 est déjà utilisé par « %2 ». Modifiez d'abord ce raccourci.</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+7" />
         <source>Shortcut removed.</source>
         <translation>Raccourci supprimé.</translation>
     </message>
@@ -1741,14 +2096,14 @@
     </message>
 </context>
 <context>
-    <name>SubtitleStyleDialog</name>
+    <name>yp::ui::SubtitleStyleDialog</name>
     <message>
-        <location filename="../ui/SubtitleStyleDialog.cpp" line="+28" />
+        <location filename="../ui/SubtitleStyleDialog.cpp" line="+37" />
         <source>Subtitle Style</source>
         <translation>Style des sous-titres</translation>
     </message>
     <message>
-        <location line="+5" />
+        <location line="+13" />
         <source>Font:</source>
         <translation>Police :</translation>
     </message>
@@ -1794,276 +2149,51 @@
     </message>
 </context>
 <context>
-    <name>yp::ui</name>
+    <name>yp::ui::WelcomeView</name>
     <message>
-        <location filename="../ui/ShortcutMap.cpp" line="+17" />
-        <source>&amp;Open Files...</source>
-        <translation>&amp;Ouvrir des fichiers...</translation>
+        <location filename="../ui/WelcomeView.cpp" line="+470" />
+        <source>Welcome</source>
+        <translation>Bienvenue</translation>
+    </message>
+    <message>
+        <location line="+9" />
+        <source>Every format. Nothing in the way.</source>
+        <translation>Tous les formats. Sans détour.</translation>
+    </message>
+    <message>
+        <location line="+3" />
+        <source>Open…</source>
+        <translation>Ouvrir…</translation>
+    </message>
+    <message>
+        <location line="+5" />
+        <source>Drop a video or playlist</source>
+        <translation>Déposez une vidéo ou une liste de lecture</translation>
     </message>
     <message>
         <location line="+1" />
-        <source>&amp;Add Files to Playlist...</source>
-        <translation>&amp;Ajouter à la liste de lecture...</translation>
+        <source>Open: drop a video or playlist</source>
+        <translation>Ouvrir : déposez une vidéo ou une liste de lecture</translation>
+    </message>
+    <message>
+        <location line="+41" />
+        <source>Video, audio, M3U and PLS</source>
+        <translation>Vidéo, audio, M3U et PLS</translation>
     </message>
     <message>
         <location line="+1" />
-        <source>Load &amp;Subtitle File...</source>
-        <translation>Charger des &amp;sous-titres...</translation>
+        <source>Video, audio, M3U and PLS · or press %1</source>
+        <translation>Vidéo, audio, M3U et PLS · ou appuyez sur %1</translation>
+    </message>
+    <message>
+        <location line="+14" />
+        <source>Recent</source>
+        <translation>Récents</translation>
     </message>
     <message>
         <location line="+1" />
-        <source>&amp;Load Playlist...</source>
-        <translation>&amp;Charger une liste de lecture...</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Sa&amp;ve Playlist...</source>
-        <translation>En&amp;registrer la liste de lecture...</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>E&amp;xit</source>
-        <translation>&amp;Quitter</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>&amp;Play / Pause</source>
-        <translation>&amp;Lecture / Pause</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Stop</source>
-        <translation>&amp;Arrêt</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Pre&amp;vious File</source>
-        <translation>Fichier &amp;précédent</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Next File</source>
-        <translation>Fichier &amp;suivant</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Seek &amp;Forward 5 s</source>
-        <translation>&amp;Avancer de 5 s</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Seek &amp;Backward 5 s</source>
-        <translation>&amp;Reculer de 5 s</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Seek Forward 30 s</source>
-        <translation>Avancer de 30 s</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Seek Backward 30 s</source>
-        <translation>Reculer de 30 s</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Next &amp;Frame</source>
-        <translation>&amp;Image suivante</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Previous F&amp;rame</source>
-        <translation>I&amp;mage précédente</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Faster (+0.1)</source>
-        <translation>Plus rapide (+0,1)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Slower (-0.1)</source>
-        <translation>Plus lent (-0,1)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Normal Speed</source>
-        <translation>Vitesse normale</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Set A-B Point / Clear</source>
-        <translation>Définir le point A-B / Effacer</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Clear A-B Repeat</source>
-        <translation>Effacer la répétition A-B</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Next Chapter</source>
-        <translation>Chapitre suivant</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Previous Chapter</source>
-        <translation>Chapitre précédent</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Cycle Repeat Mode</source>
-        <translation>Changer de mode de répétition</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>S&amp;huffle</source>
-        <translation>Lecture &amp;aléatoire</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Resume From Last Position</source>
-        <translation>&amp;Reprendre à la dernière position</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Add &amp;Bookmark</source>
-        <translation>Ajouter un &amp;signet</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>Volume &amp;Up</source>
-        <translation>&amp;Monter le volume</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Volume &amp;Down</source>
-        <translation>&amp;Baisser le volume</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Mute</source>
-        <translation>&amp;Muet</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Next Audio &amp;Track</source>
-        <translation>&amp;Piste audio suivante</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Audio Delay +100 ms</source>
-        <translation>Décalage audio +100 ms</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Audio Delay -100 ms</source>
-        <translation>Décalage audio -100 ms</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Reset Audio Delay</source>
-        <translation>Réinitialiser le décalage audio</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>Next Subtitle &amp;Track</source>
-        <translation>&amp;Piste de sous-titres suivante</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Subtitle Delay +100 ms</source>
-        <translation>Décalage des sous-titres +100 ms</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Subtitle Delay -100 ms</source>
-        <translation>Décalage des sous-titres -100 ms</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Reset Subtitle Delay</source>
-        <translation>Réinitialiser le décalage des sous-titres</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Subtitle &amp;Style...</source>
-        <translation>&amp;Style des sous-titres...</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>&amp;Fullscreen</source>
-        <translation>&amp;Plein écran</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Exit Fullscreen</source>
-        <translation>Quitter le plein écran</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Save &amp;Screenshot</source>
-        <translation>Enregistrer une &amp;capture</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Save Screenshot (Without Subtitles)</source>
-        <translation>Enregistrer une capture (sans sous-titres)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Cycle Aspect Ratio</source>
-        <translation>Changer de format d'image</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Rotate 90° Clockwise</source>
-        <translation>Pivoter de 90° (sens horaire)</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Flip &amp;Horizontally</source>
-        <translation>Retourner &amp;horizontalement</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Flip &amp;Vertically</source>
-        <translation>Retourner &amp;verticalement</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>Always on &amp;Top</source>
-        <translation>&amp;Toujours au premier plan</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Borderless Window</source>
-        <translation>Fenêtre &amp;sans bordure</translation>
-    </message>
-    <message>
-        <location line="+2" />
-        <source>&amp;Playlist</source>
-        <translation>&amp;Liste de lecture</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Settings...</source>
-        <translation>&amp;Paramètres...</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Diagnostics</source>
-        <translation>&amp;Diagnostics</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;Keyboard Shortcuts...</source>
-        <translation>&amp;Raccourcis clavier...</translation>
-    </message>
-    <message>
-        <location line="+1" />
-        <source>&amp;About Y-Player</source>
-        <translation>À &amp;propos de Y-Player</translation>
+        <source>Open %1</source>
+        <translation>Ouvrir %1</translation>
     </message>
 </context>
 </TS>

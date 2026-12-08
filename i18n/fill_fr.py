@@ -1,7 +1,6 @@
 """Fill i18n/yplayer_fr.ts with the French translations below (run after lupdate adds strings).
 
-    deps/qt/6.9.3/msvc2022_64/bin/lupdate.exe -locations relative -no-obsolete -target-language fr_FR \
-        app core engine platform ui -ts i18n/yplayer_fr.ts
+    cmake --build --preset <preset> --target update_translations   # lupdate via qt_add_translations
     python i18n/fill_fr.py
 
 Strings missing here stay "unfinished" and show in English, so new UI text never breaks the build.
@@ -17,6 +16,10 @@ FR = {
     # About, diagnostics
     "<h3>Y-Player %1</h3><p>A fast, hardware-accelerated video player for Windows.</p><p>Built with Qt %2 and libmpv (client API %3).<br>Licensed under the GNU GPL, version 3 or later.</p>":
         "<h3>Y-Player %1</h3><p>Un lecteur vidéo rapide pour Windows, avec accélération matérielle.</p><p>Conçu avec Qt %2 et libmpv (API client %3).<br>Distribué sous licence GNU GPL, version 3 ou ultérieure.</p>",
+    "<h3>Y-Player %1</h3><p>A fast, hardware-accelerated video player.</p><p>Built with Qt %2 and libmpv (client API %3).<br>Licensed under the GNU GPL, version 3 or later.</p>":
+        "<h3>Y-Player %1</h3><p>Un lecteur vidéo rapide, avec accélération matérielle.</p><p>Conçu avec Qt %2 et libmpv (API client %3).<br>Distribué sous licence GNU GPL, version 3 ou ultérieure.</p>",
+    "<p>Designed and built by <a href=\"https://ybz.vercel.app\">Yassine Ben Zriouil</a>.</p>":
+        "<p>Conçu et développé par <a href=\"https://ybz.vercel.app\">Yassine Ben Zriouil</a>.</p>",
     "File": "Fichier", "Container": "Conteneur", "Video codec": "Codec vidéo", "Hardware decoder": "Décodeur matériel",
     "Video output": "Sortie vidéo", "GPU context": "Contexte GPU", "Width": "Largeur", "Height": "Hauteur",
     "Pixel format": "Format de pixel", "Hardware surface format": "Format de surface matérielle",
@@ -80,10 +83,31 @@ FR = {
     # Playlist panel
     "Playlist": "Liste de lecture", "Remove": "Retirer", "Play": "Lire", "Add Files...": "Ajouter des fichiers...",
     "Clear Playlist": "Vider la liste de lecture", "Add...": "Ajouter...", "Clear": "Vider",
+    "Close": "Fermer", "Number of files": "Nombre de fichiers", "No files yet": "Aucun fichier pour l'instant",
+    "Drop files here, or click + below.": "Déposez des fichiers ici, ou cliquez sur + ci-dessous.",
+    # Welcome view
+    "Welcome": "Bienvenue", "Every format. Nothing in the way.": "Tous les formats. Sans détour.",
+    "Open…": "Ouvrir…", "Drop a video or playlist": "Déposez une vidéo ou une liste de lecture",
+    "Open: drop a video or playlist": "Ouvrir : déposez une vidéo ou une liste de lecture",
+    "Video, audio, M3U and PLS": "Vidéo, audio, M3U et PLS",
+    "Video, audio, M3U and PLS · or press %1": "Vidéo, audio, M3U et PLS · ou appuyez sur %1",
+    "Recent": "Récents", "Open %1": "Ouvrir %1",
     # Profiles, equalizer presets
     "Balanced (default)": "Équilibré (par défaut)", "High quality": "Haute qualité", "Power saver": "Économie d'énergie",
     "Flat": "Neutre", "Bass boost": "Basses renforcées", "Treble boost": "Aigus renforcés", "Voice": "Voix", "Loudness": "Loudness",
     # Settings window
+    "Follow the system": "Suivre le système",
+    "The system's increased-contrast setting always takes precedence": "Le réglage de contraste élevé du système est toujours prioritaire",
+    "VideoToolbox (zero-copy)": "VideoToolbox (sans copie)",
+    "VideoToolbox with copy-back (compatible with CPU filters)": "VideoToolbox avec recopie (compatible avec les filtres CPU)",
+    "VA-API (zero-copy)": "VA-API (sans copie)",
+    "VA-API with copy-back (compatible with CPU filters)": "VA-API avec recopie (compatible avec les filtres CPU)",
+    "NVIDIA NVDEC with copy-back": "NVIDIA NVDEC avec recopie", "Automatic with copy-back": "Automatique avec recopie",
+    "Makes Y-Player the default player for the checked types. To hand a type to another app, use Get Info in the Finder.":
+        "Fait de Y-Player le lecteur par défaut pour les types cochés. Pour confier un type à une autre app, utilisez Lire les informations dans le Finder.",
+    "Makes Y-Player the default player for the checked types, for this user only.":
+        "Fait de Y-Player le lecteur par défaut pour les types cochés, pour cet utilisateur uniquement.",
+    "Saved.": "Enregistré.",
     "Settings": "Paramètres", "Search settings": "Rechercher dans les paramètres", "Categories": "Catégories", "General": "Général",
     "Continue files where they were stopped": "Reprendre les fichiers là où ils ont été arrêtés", "Resume playback": "Reprise de lecture",
     "Remembers positions of files longer than one minute": "Mémorise la position des fichiers de plus d'une minute",

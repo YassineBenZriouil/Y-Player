@@ -96,7 +96,7 @@ int main(int argc, char* argv[]) {
         qCCritical(lcApp).noquote() << "libmpv API mismatch: loaded" << yp::mpv::loadedApiVersion();
     }
 
-    // Interface language (Settings > General); "system" follows Windows. Untranslated strings
+    // Interface language (Settings > General); "system" follows the OS language. Untranslated strings
     // fall back to English. Read before any window exists so every string is translated.
     QTranslator translator;
     {

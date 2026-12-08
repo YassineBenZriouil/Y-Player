@@ -47,13 +47,14 @@ Nothing was run by the implementer. It compiles cleanly (`/W4 /WX` and the clang
 **What to check:**
 
 1. **Identity:**
-   - The teal "Y" icon shows on the exe in Explorer, the taskbar, Alt+Tab and the title bar.
+   - The monochrome Y-cut play mark (ADR-023) shows on the exe in Explorer, the taskbar, Alt+Tab and the title bar (Windows), in the Dock and the Finder (macOS), and in the title bar and desktop entry once installed (Linux).
    - About shows the version, a description and the licence.
-   - The UI uses Segoe UI Variable on Windows 11.
+   - The UI uses the system UI font: Segoe UI Variable on Windows 11, SF Pro on macOS, the desktop font on Linux.
+   - With nothing loaded, the welcome screen shows the mark, the tagline, the drop zone, *Open…* and recent files.
 2. **Themes** (Settings › General › Theme):
-   - Dark and Light both look consistent: menus, dialogs, playlist, sliders in teal.
-   - "Follow Windows" switches live when you change Windows' app mode, and the control icons recolour too.
-3. **High contrast:** turn on a Windows contrast theme and restart. The player should use the system's high-contrast colours, not the brand palette.
+   - Dark and Light both look consistent in the monochrome YBZ palette (ADR-024): menus, dialogs, playlist, sliders.
+   - "Follow Windows" ("Follow the system" on macOS/Linux) switches live when you change the OS appearance, and the control icons recolour too.
+3. **High contrast:** turn on a Windows contrast theme and restart. The player should use the native style and the system's high-contrast colours, not the YBZ palette. On macOS (Increase contrast) and Linux it switches to the high-contrast YBZ tokens.
 4. **Fullscreen controls:**
    - In fullscreen, moving the mouse shows the control bar at the bottom over the video. It hides after 2.5 s together with the cursor.
    - It stays visible while hovered or while dragging the seek bar.
@@ -65,7 +66,7 @@ Nothing was run by the implementer. It compiles cleanly (`/W4 /WX` and the clang
    - Size and position are restored after a restart, on the same monitor.
    - With that monitor unplugged, the window should come back on a visible screen.
    - It works at 100/150/200 % display scaling.
-8. **French** (Settings › General › Language › Français, then restart): menus, dialogs, settings, on-screen messages and the playlist all appear in French. "Follow Windows" picks French on a French Windows.
+8. **French** (Settings › General › Language › Français, then restart): menus, dialogs, settings, on-screen messages and the playlist all appear in French. "Follow Windows" ("Follow the system" on macOS/Linux) picks French on a French system.
 
 **Accessibility checklist** (the exit criterion; use Narrator with Ctrl+Win+Enter and a keyboard only):
 - [ ] Tab reaches every control-bar button, the seek bar and the volume slider, with a visible focus ring.
@@ -78,7 +79,7 @@ Nothing was run by the implementer. It compiles cleanly (`/W4 /WX` and the clang
 **Exit criteria status:**
 - [ ] UI stays responsive (input lag under 50 ms) during 4K playback. For the owner to test.
 - [ ] Accessibility checklist passes. For the owner to test.
-- [x] No PotPlayer assets or branding. The icon is drawn by `scripts/make_icon.py`, and the icons come from the Windows icon font.
+- [x] No PotPlayer assets or branding. The app icon is drawn by `scripts/make_icon.py` (ADR-023), and the control icons are the hand-drawn SVGs in `ui/icons/` (ADR-024).
 
 ## Phase 6: implemented (owner-tested)
 

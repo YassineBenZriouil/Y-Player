@@ -14,11 +14,11 @@ and ADR-021 (platform layer) in `context/DECISIONS.md`.
 | libmpv | Windows: `deps/mpv` + generated import lib, unchanged. macOS/Linux: pkg-config, else `find_library`, same `Mpv::Mpv` target (`cmake/Libmpv.cmake`) |
 | Presets | `mac-debug`, `mac-release`, `linux-debug`, `linux-release` next to the unchanged Windows presets |
 | Scripts | `build.sh`, `run.sh`, `build-run.sh`, `scripts/build.sh [debug\|release\|ci] [run] [exe]`. `scripts/fetch_deps.py` prints the package-manager steps off Windows |
-| App | Windows `WIN32` + `.rc` + `windeployqt`. macOS `Y-Player.app` with `app/Info.plist.in` (bundle id, HiDPI, document types). Linux plain executable |
+| App | Windows `WIN32` + `.rc` + `windeployqt`. macOS `Y-Player.app` with `app/Info.plist.in` (bundle id, HiDPI, document types) and `y-player.icns`. Linux plain executable, with install rules for the binary, `y-player.desktop` and the hicolor icons |
 | Platform layer | `platform/*.h` + `platform/{win,mac,linux}/` behind one target, `yp_platform` (see ADR-021 for the per-OS table) |
 | Engine | hwdec choices per OS (`yp::hwdecValues()`, Settings dialog). `gpu-api=d3d11` and `osd-font=Segoe UI` only on Windows. `LC_NUMERIC=C` after `QApplication` on Unix. Off-thread teardown kept everywhere |
 | Tests | Unit tests run with `QT_QPA_PLATFORM=offscreen`. Path fixtures differ per OS. `tst_mpvengine` skipped on macOS/Linux until part B; it now runs there (ADR-022) |
-| CI | `.github/workflows/ci.yml`, one matrix job: `windows-2025` (unchanged steps), `macos-latest` (Homebrew), `ubuntu-24.04` (Qt 6.9.3 through aqtinstall, apt libmpv). Unit tests only off Windows |
+| CI | `.github/workflows/ci.yml`, one matrix job: `windows-2025` (unchanged steps), `macos-latest` (Homebrew), `ubuntu-24.04` (Qt 6.9.3 through aqtinstall, apt libmpv). Unit tests only on every OS (Windows sets `YP_SKIP_INTEGRATION=1`); the integration test runs locally only |
 
 Verified locally on macOS only (Apple silicon, Homebrew Qt 6.12.1, mpv 0.42, offscreen). Linux, and
 Windows after these changes, have **not been built anywhere yet**: the first CI run is their test. The
@@ -41,8 +41,8 @@ Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003); none of the new code is buil
 
 **Open:**
 
-- **`app/main.cpp` wiring:** the call to `yp::mpv::MpvEngine::setDefaultSurfaceFormat()` before
-  `QApplication` (under `#ifndef Q_OS_WIN`) is not in the app yet if this line is still here.
+- ~~**`app/main.cpp` wiring**~~ done: `yp::mpv::MpvEngine::setDefaultSurfaceFormat()` runs before
+  `QApplication` under `#ifndef Q_OS_WIN`.
 - **Not verified in the real app:** on-screen drawing, resize, HiDPI, fullscreen (the ADR-019 overlay
   window), moving between screens, cursor auto-hide over the GL child. Only headless runs so far.
 - **Linux:** never run. X11/GLX, Wayland and VA-API interop are untested; CI runs unit tests only.
@@ -51,10 +51,13 @@ Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003); none of the new code is buil
 
 ## Still open (not part A or B)
 
-- **Look:** `ui/Theme.cpp` picks Segoe UI fonts and the `windows11` style in high-contrast mode.
-  `ui/Icons.cpp` uses the Segoe icon fonts, so control icons are blank on macOS/Linux. The restyle work
-  owns both files. The default subtitle font is `Segoe UI` (`core/PlaybackEngine.h`, `SubtitleStyle`);
-  libass falls back to a system font.
+- ~~**Look**~~ done (ADR-024): `ui/Theme.cpp` uses the system UI font per OS (Segoe UI only on
+  Windows) and the `windows11` style only for Windows high contrast; `ui/Icons.cpp` paints the SVGs in
+  `ui/icons/`, so control icons render on every OS. Still open: the default subtitle font is `Segoe UI`
+  on every OS (`core/PlaybackEngine.h`, `SubtitleStyle`); libass falls back to a system font.
+- ~~**Identity**~~ done (ADR-023): `y-player.icns` in the bundle, the qrc `branding` window icons
+  (hicolor sizes, `y-player-macos.png` on macOS), hicolor install rules on Linux, `ui/WelcomeView`.
+  Not yet checked: the `.ico` in Explorer and the icon in a real Linux desktop.
 - **Packaging:** done for unsigned builds (ADR-025): `.github/workflows/release.yml` and `packaging/`
   produce a self-contained, ad-hoc signed `.dmg` (macdeployqt + `bundle_dylibs.py` for libmpv and its
   FFmpeg dylibs), an AppImage (linuxdeploy, with the installed `y-player.desktop` and hicolor icons) and
@@ -71,7 +74,8 @@ Windows keeps `wid` + `gpu-next`/`d3d11` (ADR-003); none of the new code is buil
   shortcuts (for example `Ctrl+Space`).
 - **Paths:** recent files, resume points and bookmarks compare paths case-insensitively on every OS.
   That is correct on Windows and default macOS volumes but merges `/a.mkv` and `/A.mkv` on Linux.
-- **Translations:** the new macOS/Linux strings (hwdec labels, "Follow the system", the association help)
-  have no French text yet. Run `update_translations` and `i18n/fill_fr.py`.
-- **Text that still says Windows:** some settings descriptions (for example the HDR passthrough hint)
-  still mention Windows on every OS.
+- ~~**Translations**~~ done: the macOS/Linux strings (hwdec labels, "Follow the system", the
+  association help, the About text), the welcome screen and the playlist panel have French text
+  (`update_translations`, then `i18n/fill_fr.py`).
+- **Text that still says Windows:** the HDR passthrough hint ("Needs Windows HDR turned on for the
+  display") still shows on every OS.
