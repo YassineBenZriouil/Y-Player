@@ -39,9 +39,10 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     // Takes ownership of the engine and destroys it before any child window, because the
-    // engine presents into the video widget's native window. The UI only sees the interface.
+    // engine presents into the video widget (native window on Windows, a render-API surface elsewhere).
+    // The UI only sees the interface.
     // aboutText: version details for Help > About. dataDir: where settings, the session
-    // playlist and resume points are stored (%LOCALAPPDATA%\Y-Player).
+    // playlist and resume points are stored (AppLocalDataLocation, ADR-014).
     MainWindow(std::unique_ptr<IPlaybackEngine> engine, QString aboutText, const QString& dataDir,
                QWidget* parent = nullptr);
     ~MainWindow() override;

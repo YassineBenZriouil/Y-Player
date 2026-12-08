@@ -8,7 +8,7 @@ Windows (MSVC), macOS (AppleClang, Homebrew deps) and Linux (GCC/Clang, distro d
 - `run`              — launch the built exe; forwards file/playlist args
 - `build-run`        — build then run
 - `scripts\build.cmd [debug|release|relwithdebinfo|ci] [run] [exe]` — fetch deps → configure → build → ctest (`exe` = app only, no tests)
-- `scripts\build.cmd ci` — what GitHub Actions runs: Release + clang-tidy (warnings-as-errors) + tests
+- `scripts\build.cmd ci` — Release + clang-tidy (warnings-as-errors) + all tests. GitHub Actions runs it with `YP_SKIP_INTEGRATION=1` (hosted runners have no GPU), so CI runs unit tests only
 - `ctest --preset debug -LE integration` — fast unit tests only
 - `ctest --preset debug -L integration`  — only the libmpv playback test
 

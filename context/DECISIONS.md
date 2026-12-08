@@ -440,7 +440,7 @@ Phase 6's settings window will edit the same keys, so no migration is needed.
 - **Tracks:** `TrackSlider` / `SeekSlider` paint the timeline and volume themselves: a 3 px track, 5 px with a round playhead while hovered, dragged or focused, growing over `motion.hover` (150 ms), instantly under reduced motion (macOS "Reduce motion", Windows UI effects off).
 
 **Consequences**
-- `MainWindow.cpp` must opt the control bar, time readout, status label and volume slider into the roles (it still carries an inline error colour until then).
+- `MainWindow.cpp` must opt the control bar, time readout, status label and volume slider into the roles (done in the wiring commit; no inline colours remain).
 - QSS has no transitions: only the tracks animate; every other state change is instant.
 - Not verified at the time of writing: Windows (Segoe metrics, high contrast, MSVC `/W4`, clang-tidy), Linux, real HiDPI screens (checked only at `QT_SCALE_FACTOR=2` offscreen), and the macOS reduced-motion read.
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-command build on macOS/Linux: configure, build, run tests (POSIX twin of scripts/build.cmd).
 #   scripts/build.sh [debug|release|ci] [run] [exe]
-# "ci" = Release + unit tests (what GitHub Actions runs on macOS/Linux; the libmpv integration test is
-# excluded until the macOS/Linux video output exists). "run" launches the app after a green build.
+# "ci" = Release + unit tests (what GitHub Actions runs on macOS/Linux; the libmpv integration test needs
+# a GPU, which hosted runners lack). "run" launches the app after a green build.
 # "exe" builds only the app and skips the tests (used by ./build.sh).
 # Dependencies come from the system package manager: see `python3 scripts/fetch_deps.py`.
 set -euo pipefail
