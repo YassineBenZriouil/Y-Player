@@ -80,7 +80,7 @@ Boundaries:
 ## Packaging and releases (ADR-025)
 
 Scripts in `packaging/` run locally and in `.github/workflows/release.yml`; output in `build/package/`: `windows/make-zip.ps1` (zip), `macos/make-dmg.sh` (+ `bundle_dylibs.py`, dmg), `linux/make-appimage.sh` (pinned linuxdeploy, AppImage). Details in `AGENTS.md`.
-- A pushed tag `vX.Y.Z[-suffix]` publishes a GitHub Release; the tag **must equal** `project(VERSION)` (bump, commit, tag, push the tag). `gh workflow run release.yml --ref main` builds test artifacts only, never publishes.
+- A pushed tag `vX.Y.Z[-suffix]` publishes a GitHub Release; the tag **must equal** `project(VERSION)` (bump, commit, tag, push the tag). `gh workflow run release.yml --ref main` builds test artifacts only, never publishes. Release assets have fixed names (`Y-Player-Windows-x64.zip`, `Y-Player-macOS-arm64.dmg`, `Y-Player-Linux-x86_64.AppImage`) that the landing page links to via `releases/latest/download/`; never rename them.
 - Unsigned: macOS is ad-hoc signed, not notarized; Windows SmartScreen asks once. Never `open` a built dmg/app while testing; smoke-run `Contents/MacOS/Y-Player --version` with `QT_QPA_PLATFORM=offscreen` and a temp `HOME`.
 
 ## Testing rules

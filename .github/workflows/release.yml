@@ -152,17 +152,21 @@ jobs:
       - name: Create the GitHub Release
         run: |
           set -euo pipefail
+          # Fixed asset names, so releases/latest/download/<name> links (landing page) never change.
+          mv "dist/Y-Player-$VERSION-windows-x64.zip" dist/Y-Player-Windows-x64.zip
+          mv "dist/Y-Player-$VERSION-macos-arm64.dmg" dist/Y-Player-macOS-arm64.dmg
+          mv "dist/Y-Player-$VERSION-x86_64.AppImage" dist/Y-Player-Linux-x86_64.AppImage
           ls -l dist
           cat > notes.md <<EOF
           Y-Player $VERSION for Windows (x64), macOS (Apple silicon) and Linux (x86_64).
 
-          - **Windows:** unzip \`Y-Player-$VERSION-windows-x64.zip\` anywhere and run \`Y-Player.exe\`. The build is not signed, so SmartScreen may ask for confirmation (More info, then Run anyway).
+          - **Windows:** unzip \`Y-Player-Windows-x64.zip\` anywhere and run \`Y-Player.exe\`. The build is not signed, so SmartScreen may ask for confirmation (More info, then Run anyway).
           - **macOS:** open the \`.dmg\` and drag Y-Player to Applications. The app is ad-hoc signed but not notarized, so macOS blocks the first launch. Run \`xattr -dr com.apple.quarantine /Applications/Y-Player.app\` once, or try to open it, then choose **Open Anyway** in System Settings > Privacy & Security (on macOS 14 and earlier, right-click the app and choose **Open**).
-          - **Linux:** \`chmod +x Y-Player-$VERSION-x86_64.AppImage\` and run it. Built on Ubuntu 24.04 (needs glibc 2.39 or newer).
+          - **Linux:** \`chmod +x Y-Player-Linux-x86_64.AppImage\` and run it. Built on Ubuntu 24.04 (needs glibc 2.39 or newer).
           EOF
           flags=()
           [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
           gh release create "$TAG" --verify-tag --title "Y-Player $VERSION" --notes-file notes.md "${flags[@]}" \
-            "dist/Y-Player-$VERSION-windows-x64.zip" \
-            "dist/Y-Player-$VERSION-macos-arm64.dmg" \
-            "dist/Y-Player-$VERSION-x86_64.AppImage"
+            dist/Y-Player-Windows-x64.zip \
+            dist/Y-Player-macOS-arm64.dmg \
+            dist/Y-Player-Linux-x86_64.AppImage

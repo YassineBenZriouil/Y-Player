@@ -230,13 +230,13 @@ Every action can be rebound in **Tools › Keyboard Shortcuts** (<kbd>Ctrl</kbd>
 
 ## Download
 
-Each tagged release gets three ready-made builds on the [Releases page](https://github.com/YassineBenZriouil/Y-Player/releases), built by GitHub Actions from the version tag (`<version>` is the release number):
+Each tagged release gets three ready-made builds on the [Releases page](https://github.com/YassineBenZriouil/Y-Player/releases), built by GitHub Actions from the version tag. The file names stay the same in every release:
 
 | Platform | File |
 | --- | --- |
-| Windows 10 and 11, x64 | `Y-Player-<version>-windows-x64.zip`: unpack anywhere and run `Y-Player.exe` (no installer) |
-| macOS, Apple silicon | `Y-Player-<version>-macos-arm64.dmg`: drag Y-Player into Applications |
-| Linux, x86-64 | `Y-Player-<version>-x86_64.AppImage`: make it executable and run it |
+| Windows 10 and 11, x64 | `Y-Player-Windows-x64.zip`: unpack anywhere and run `Y-Player.exe` (no installer) |
+| macOS, Apple silicon | `Y-Player-macOS-arm64.dmg`: drag Y-Player into Applications |
+| Linux, x86-64 | `Y-Player-Linux-x86_64.AppImage`: make it executable and run it |
 
 The builds are not signed with a paid certificate, so Windows and macOS ask you to confirm the first launch. See [Platform notes](#platform-notes).
 
