@@ -8,6 +8,8 @@
 
 PotPlayer-level depth in a quiet black-and-white interface: libmpv underneath, zero-copy GPU decoding on every platform, and every feature measured rather than guessed.
 
+**[ybz-y-player.vercel.app](https://ybz-y-player.vercel.app)**
+
 <p>
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-111111?style=flat-square" />
   <img alt="Qt 6 Widgets" src="https://img.shields.io/badge/Qt_6-Widgets-111111?style=flat-square" />
