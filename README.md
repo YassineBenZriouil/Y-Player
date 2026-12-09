@@ -8,7 +8,7 @@
 
 PotPlayer-level depth in a quiet black-and-white interface: libmpv underneath, zero-copy GPU decoding on every platform, and every feature measured rather than guessed.
 
-**[ybz-y-player.vercel.app](https://ybz-y-player.vercel.app)**
+**[Website](https://ybz-y-player.vercel.app)**
 
 <p>
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-111111?style=flat-square" />
@@ -245,6 +245,8 @@ The builds are not signed with a paid certificate, so Windows and macOS ask you 
 Until the first release is published, or if you want the latest code, [build it from source](#getting-started); it takes one command once the dependencies are installed.
 
 <br />
+
+Or get it from the **[website](https://ybz-y-player.vercel.app)**.
 
 ## Platform notes
 
